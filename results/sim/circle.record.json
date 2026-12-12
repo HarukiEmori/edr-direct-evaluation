@@ -1,0 +1,38 @@
+{
+ "task": "local run of the data set circle",
+ "entry": "scripts/run_simulation.py",
+ "program": {
+  "repository": "https://github.com/HarukiEmori/edr-direct-evaluation",
+  "commit": "81b0010668b86e54d685591e637e7974c095a398",
+  "branch": "main",
+  "modified": []
+ },
+ "environment": {
+  "python": "3.13.16",
+  "system": "Darwin arm64",
+  "packages": {
+   "numpy": "2.5.4",
+   "scipy": "1.18.1",
+   "pytket": "2.18.5",
+   "qnexus": "0.51.1",
+   "quantinuum-schemas": "7.8.2",
+   "pytket-qiskit": "0.79.0",
+   "matplotlib": "3.11.2"
+  }
+ },
+ "backend": {
+  "kind": "sim",
+  "device": "local"
+ },
+ "parameters": {
+  "shots": 500,
+  "reps": 0,
+  "seed": 20261119
+ },
+ "points": 702,
+ "circuits": 663,
+ "started": "2026-12-12T07:03:16-0800",
+ "finished": "2026-12-12T07:03:17-0800",
+ "duration_s": 0.26,
+ "output": "results/sim/circle.json"
+}

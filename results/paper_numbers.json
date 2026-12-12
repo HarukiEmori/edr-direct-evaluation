@@ -1,0 +1,489 @@
+{
+ "shots": 500,
+ "segments": 12,
+ "reps": 2000,
+ "hw_dates": "from November 30 to December 1, 2026",
+ "hw_dates_bib": "November 30--December 1, 2026",
+ "n_jobs": 5,
+ "n_programs": 17,
+ "n_circuits": 162,
+ "n_unused_word": "six",
+ "n_qubits": 56,
+ "dev_date": "September 10, 2026",
+ "dev_p1": "2.8\\times10^{-5}",
+ "dev_p2": "1.2\\times10^{-3}",
+ "dev_spam0": "7\\times10^{-4}",
+ "dev_spam1": "4\\times10^{-3}",
+ "dev_crosstalk": "4.1\\times10^{-5}",
+ "dev_memory": "2.8\\times10^{-4}",
+ "n_points": 106,
+ "n_evals": 124,
+ "bias_tsm": "0.035\\pm0.019",
+ "chi2_tsm": "1.03",
+ "chi2_p_tsm": "0.41",
+ "shift_tsm": "0.011\\pm0.023",
+ "shiftv_tsm": "0.011",
+ "n_reg_tsm": 30,
+ "n_ext": 8,
+ "bias_wmm": "0.027\\pm0.016",
+ "chi2_wmm": "0.98",
+ "chi2_p_wmm": "0.49",
+ "shift_wmm": "0.031\\pm0.006",
+ "shiftv_wmm": "0.031",
+ "delta_wmm": "0.016",
+ "n_reg_wmm": 22,
+ "bias_pdm": "-0.001\\pm0.016",
+ "chi2_pdm": "0.75",
+ "chi2_p_pdm": "0.80",
+ "shift_pdm": "0.012\\pm0.003",
+ "shiftv_pdm": "0.012",
+ "delta_pdm": "0.006",
+ "n_reg_pdm": 22,
+ "_consistency": {
+  "tsm": {
+   "mean": 0.03535095799613186,
+   "se": 0.018802754243308843,
+   "chi2": 1.034774999356694,
+   "n": 30,
+   "zmax": 2.136350623139219,
+   "above2": 1,
+   "p_upper": 0.4132830317045035,
+   "p_lower": 0.5867169682954965
+  },
+  "wmm": {
+   "mean": 0.027478579085633892,
+   "se": 0.01579140764125868,
+   "chi2": 0.9794117066902235,
+   "n": 22,
+   "zmax": 2.0583487075549898,
+   "above2": 1,
+   "p_upper": 0.4871850408231899,
+   "p_lower": 0.5128149591768101
+  },
+  "pdm": {
+   "mean": -0.000521420914366022,
+   "se": 0.015743635896765966,
+   "chi2": 0.745306357737232,
+   "n": 22,
+   "zmax": 1.9734270558308582,
+   "above2": 0,
+   "p_upper": 0.7957195339986447,
+   "p_lower": 0.20428046600135535
+  }
+ },
+ "se_ratio_min": "0.95",
+ "se_ratio_max": "1.09",
+ "bias_max_z": "1.9",
+ "chi2_min": "0.75",
+ "chi2_max": "1.03",
+ "point_max_z": "2.2",
+ "n_above2": 2,
+ "n_reg": 74,
+ "n_above2_expected": "3.4",
+ "n_above2_p": "0.86",
+ "_delta_budget": 0.025599999999999998,
+ "_Delta_pred_wmm": 0.030759750000000138,
+ "Delta_pred_wmm": "0.03",
+ "_Delta_pred_pdm": 0.011963999999999789,
+ "Delta_pred_pdm": "0.01",
+ "Delta_mixed_tsm": "-0.016\\pm0.030",
+ "_Delta_mixed_tsm": [
+  -0.016238385571142322,
+  0.03007571604874687
+ ],
+ "Delta_mixed_wmm": "0.021\\pm0.016",
+ "_Delta_mixed_wmm": [
+  0.020883366733466913,
+  0.016058704015868765
+ ],
+ "Delta_mixed_pdm": "0.012\\pm0.016",
+ "_Delta_mixed_pdm": [
+  0.012065731462925777,
+  0.015936883382252215
+ ],
+ "Delta_max_z_mixed": "1.4",
+ "Delta_pure_tsm": "-0.012\\pm0.034",
+ "_Delta_pure_tsm": [
+  -0.011522719038076223,
+  0.03371156663621331
+ ],
+ "Delta_pure_wmm": "0.032\\pm0.019",
+ "_Delta_pure_wmm": [
+  0.03229498997995994,
+  0.019109729748557087
+ ],
+ "Delta_pure_pdm": "0.005\\pm0.018",
+ "_Delta_pure_pdm": [
+  0.0051302605210420404,
+  0.018158346990559033
+ ],
+ "Delta_max_z_pure": "1.7",
+ "Delta_max_z": "1.7",
+ "prod_tsm": "0.548\\pm0.062",
+ "ozawa_tsm": "2.029\\pm0.146",
+ "prod_wmm": "0.617\\pm0.046",
+ "ozawa_wmm": "2.190\\pm0.104",
+ "prod_pdm": "0.589\\pm0.045",
+ "ozawa_pdm": "2.125\\pm0.103",
+ "tilted_lhs_tsm": "0.93\\pm0.14",
+ "_tilted_lhs_tsm": [
+  0.9302895488454912,
+  0.13928036834589572
+ ],
+ "tilted_lhs_wmm": "0.79\\pm0.08",
+ "_tilted_lhs_wmm": [
+  0.7903000444512376,
+  0.08347289388453812
+ ],
+ "tilted_lhs_pdm": "0.75\\pm0.08",
+ "_tilted_lhs_pdm": [
+  0.7513105473052069,
+  0.08221784943334075
+ ],
+ "tilted_bound": "0.75",
+ "sd_ratio_wmm": "7.0",
+ "shot_ratio_wmm": "50",
+ "sd_ratio_pdm": "5.4",
+ "shot_ratio_pdm": "30",
+ "TABLE_STRENGTH": "\\begin{table}[tbp]\n\\centering\n\\caption{\\label{tab:strength}\nDependence on the coupling strength $\\theta_{W}$ in the simulation for $\\alpha=0$, $\\theta_{A}=\\pi/4$, $\\theta_{B}=\\pi/2$, and the optimal correction, where $\\varepsilon_{\\text{O}}^{2}=\\eta_{\\text{O}}^{2}=2-\\sqrt{2}\\approx0.586$.\nThe table gives the mean and the standard deviation (SD) of the estimates of $\\varepsilon_{\\text{O}}^{2}$ over $2000$ repetitions with $N=500$ shots, and the SD predicted by Eq.~\\eqref{eq:var_main}.}\n\\begin{tabular}{cccccccc}\n\\toprule\n & & \\multicolumn{3}{c}{WMM} & \\multicolumn{3}{c}{PDM} \\\\\n\\cmidrule(lr){3-5}\\cmidrule(lr){6-8}\n$\\theta_{W}$ & $\\sin(2\\theta_{W})$ & Mean & SD & Predicted SD & Mean & SD & Predicted SD \\\\\n\\midrule\n$0.1$ & $0.199$ & $0.578$ & $0.442$ & $0.446$ & $0.595$ & $0.350$ & $0.344$ \\\\\n$0.15$ & $0.296$ & $0.583$ & $0.286$ & $0.296$ & $0.589$ & $0.228$ & $0.230$ \\\\\n$0.2$ & $0.389$ & $0.581$ & $0.221$ & $0.221$ & $0.583$ & $0.171$ & $0.174$ \\\\\n$0.3$ & $0.565$ & $0.590$ & $0.144$ & $0.145$ & $0.588$ & $0.118$ & $0.118$ \\\\\n$0.4$ & $0.717$ & $0.588$ & $0.109$ & $0.107$ & $0.585$ & $0.091$ & $0.092$ \\\\\n$0.5$ & $0.841$ & $0.588$ & $0.086$ & $0.085$ & $0.583$ & $0.078$ & $0.077$ \\\\\n$0.65$ & $0.964$ & $0.585$ & $0.070$ & $0.068$ & $0.587$ & $0.065$ & $0.066$ \\\\\n$\\pi/4$ & $1.000$ & $0.586$ & $0.062$ & $0.063$ & $0.587$ & $0.064$ & $0.063$ \\\\\n\\bottomrule\n\\end{tabular}\n\\end{table}",
+ "weakz_wmm": "-0.43\\pm0.35",
+ "_weakz_wmm": [
+  -0.42710744179694166,
+  0.35355339059327373,
+  8
+ ],
+ "weak_n_wmm_word": "eight",
+ "weak_zero_wmm": "-0.076\\pm0.091",
+ "_weak_zero_wmm": [
+  -0.07564973451801382,
+  0.09085127732547757
+ ],
+ "weakz_pdm": "0.32\\pm0.41",
+ "_weakz_pdm": [
+  0.32462508172882293,
+  0.4082482904638631,
+  6
+ ],
+ "weak_n_pdm_word": "six",
+ "weak_zero_pdm": "0.038\\pm0.022",
+ "_weak_zero_pdm": [
+  0.03763866050045461,
+  0.02171616976071604
+ ],
+ "weak_max_z": "2.2",
+ "weak_n_points": 16,
+ "weak_n_reg": 14,
+ "weak_zero_shift_pred": "0.038",
+ "TABLE_WEAK": "\\begin{table}[tbp]\n\\centering\n\\caption{\\label{tab:weak}\nEvaluations at weak coupling on \\texttt{reimei} for $\\alpha=0$, $\\theta_{B}=\\pi/2$, and the optimal correction, with their standard errors.\nThe third column gives the exact values $(\\varepsilon_{\\text{O}}^{2},\\eta_{\\text{O}}^{2})$.\nEach circuit was executed with $N=500$ shots.}\n\\begin{tabular}{ccccccc}\n\\toprule\n & & & \\multicolumn{2}{c}{WMM} & \\multicolumn{2}{c}{PDM} \\\\\n\\cmidrule(lr){4-5}\\cmidrule(lr){6-7}\n$\\theta_{W}$ & $\\theta_{A}$ & Exact & $\\varepsilon_{\\text{O}}^{2}$ & $\\eta_{\\text{O}}^{2}$ & $\\varepsilon_{\\text{O}}^{2}$ & $\\eta_{\\text{O}}^{2}$ \\\\\n\\midrule\n$0.15$ & $\\pi/4$ & $(0.586,\\,0.586)$ & $-0.03\\pm0.29$ & $0.59\\pm0.30$ & $0.73\\pm0.26$ & $0.92\\pm0.29$ \\\\\n$0.3$ & $0$ & $(0,\\,2)$ & $-0.05\\pm0.13$ & $2.01\\pm0.16$ & $0.05\\pm0.04$ & $2.08\\pm0.21$ \\\\\n$0.3$ & $\\pi/4$ & $(0.586,\\,0.586)$ & $0.48\\pm0.14$ & $0.72\\pm0.15$ & $0.63\\pm0.12$ & $0.63\\pm0.12$ \\\\\n$0.3$ & $\\pi/2$ & $(2,\\,0)$ & $1.93\\pm0.16$ & $-0.10\\pm0.13$ & $1.83\\pm0.20$ & $0.03\\pm0.03$ \\\\\n\\bottomrule\n\\end{tabular}\n\\end{table}",
+ "TABLE_CONSISTENCY": "\\begin{table}[tbp]\n\\centering\n\\caption{\\label{tab:consistency}\nAgreement of the evaluations on \\texttt{reimei} with the exact values of Eq.~\\eqref{eq:model_traj}, for the TSM and for the WMM and the PDM at $\\theta_{W}=\\pi/4$.\nData points that are evaluated from the same circuits are counted once.\nThe regular data points are those whose statistical variance does not vanish for the ideal circuits.\nThe mean deviation is the average of the estimate minus the exact value, and the reduced chi-squared is the mean squared deviation in units of the standard errors of the data points.\nThe last two columns refer to the settings with $q=0$ or $q=4$ and give the mean shift of the estimates toward the value $2$, which equals $2\\delta$ according to Eqs.~\\eqref{eq:bias_pdm}--\\eqref{eq:bias_tsm} when the measured expectation values are reduced by the factor $1-\\delta$.\nFor the TSM, whose variance does not vanish in these settings, these $8$ data points are also counted among its $30$ regular data points.}\n\\begin{tabular}{lccccc}\n\\toprule\n & \\multicolumn{3}{c}{Regular data points} & \\multicolumn{2}{c}{Settings with $q\\in\\{0,4\\}$} \\\\\n\\cmidrule(lr){2-4}\\cmidrule(lr){5-6}\nMethod & Number & Mean deviation & \\shortstack{Reduced\\\\chi-squared} & Number & Shift toward $2$ \\\\\n\\midrule\nTSM & $30$ & $0.035\\pm0.019$ & $1.03$ & $8$ & $0.011\\pm0.023$ \\\\\nWMM & $22$ & $0.027\\pm0.016$ & $0.98$ & $8$ & $0.031\\pm0.006$ \\\\\nPDM & $22$ & $-0.001\\pm0.016$ & $0.75$ & $8$ & $0.012\\pm0.003$ \\\\\n\\bottomrule\n\\end{tabular}\n\\end{table}",
+ "sd_check_min": "0.95",
+ "sd_check_max": "1.05",
+ "sd_check_n": 945,
+ "indep_auto": "0.001\\pm0.004",
+ "indep_auto_n": 158,
+ "indep_cross": "-0.001\\pm0.002",
+ "indep_cross_n": 778,
+ "_indep": [
+  0.0013190823239263095,
+  0.0035578403348241,
+  -0.0010019532008853401,
+  0.0016033384194871646
+ ],
+ "states_max_dev": "0.052",
+ "states_max_z": "1.2",
+ "states_n_word": "six",
+ "TABLE_STATES": "\\begin{table}[tbp]\n\\centering\n\\caption{\\label{tab:states}\nExpectation values of the Pauli observables in the prepared input states $\\rho_{\\alpha}$ on \\texttt{reimei}, measured with $N=500$ shots per observable.\nThe target values are $\\expt{X}=\\alpha$ and $\\expt{Y}=\\expt{Z}=0$.}\n\\begin{tabular}{lccc}\n\\toprule\nState & $\\expt{X}$ & $\\expt{Y}$ & $\\expt{Z}$ \\\\\n\\midrule\n$\\rho_{0}=\\frac{1}{2}\\openone$ & $-0.024\\pm0.045$ & $-0.016\\pm0.045$ & $-0.052\\pm0.045$ \\\\\n$\\rho_{1}=\\ketbra{+}{+}$ & $+0.996\\pm0.004$ & $-0.012\\pm0.045$ & $+0.052\\pm0.045$ \\\\\n\\bottomrule\n\\end{tabular}\n\\end{table}",
+ "TABLE_JOBS": "\\begin{table}[tbp]\n\\centering\n\\caption{\\label{tab:jobs}\nJobs on \\texttt{reimei} that provide the data of this work, with the numbers of the circuits used and of the programs.\nA circuit shared by several data sets was executed once, in the first job that contains it.\nEvery program was executed with $N=500$ shots, and the date is the day of completion in 2026 (UTC).}\n\\begin{tabular}{lccc}\n\\toprule\nData set & Circuits & Programs & Completed \\\\\n\\midrule\nStandard configuration, $\\alpha=0$ & $75$ & $7$ & November 30 \\\\\n$\\theta_{B}=\\pi/3$, $\\alpha=0$ & $25$ & $3$ & November 30 \\\\\nWeak coupling, $\\alpha=0$ & $16$ & $2$ & December 1 \\\\\nVerification of the input states & $6$ & $1$ & November 30 \\\\\nStandard configuration, $\\alpha=1$ & $40$ & $4$ & December 1 \\\\\n\\bottomrule\n\\end{tabular}\n\\end{table}",
+ "_checks": [
+  {
+   "statement": "standard errors of the data within 10% of the formulas (theta_W = pi/4)",
+   "ok": true,
+   "part": "Comparison of the three methods"
+  },
+  {
+   "statement": "mean deviation within two standard errors of zero for all methods (theta_W = pi/4)",
+   "ok": true,
+   "part": "Agreement with the exact values"
+  },
+  {
+   "statement": "reduced chi^2 of every method inside the central 98% of its chi^2 distribution",
+   "ok": true,
+   "part": "Agreement with the exact values"
+  },
+  {
+   "statement": "shift toward 2 positive by more than three standard errors for the WMM and the PDM",
+   "ok": true,
+   "part": "Agreement with the exact values"
+  },
+  {
+   "statement": "shift of the TSM compatible with zero (two standard errors)",
+   "ok": true,
+   "part": "Agreement with the exact values"
+  },
+  {
+   "statement": "delta of the WMM and the PDM between a tenth of and the full error budget of a circuit",
+   "ok": true,
+   "part": "Agreement with the exact values"
+  },
+  {
+   "statement": "Delta (mixed state) within two standard errors of zero for all methods",
+   "ok": true,
+   "part": "Tightened relation in the standard configuration"
+  },
+  {
+   "statement": "Delta (pure state) within two standard errors of zero for all methods",
+   "ok": true,
+   "part": "Tightened relation in the standard configuration"
+  },
+  {
+   "statement": "Delta of the WMM and the PDM within two standard errors of the value expected from delta",
+   "ok": true,
+   "part": "Agreement with the exact values"
+  },
+  {
+   "statement": "estimates of a vanishing quantity by the TSM within two standard errors of zero",
+   "ok": true,
+   "part": "Hierarchy of the relations"
+  },
+  {
+   "statement": "TSM: product of error and disturbance below 1 by more than seven standard errors",
+   "ok": true,
+   "part": "Hierarchy of the relations"
+  },
+  {
+   "statement": "TSM: left-hand side of Ozawa's relation above 1 by more than three standard errors",
+   "ok": true,
+   "part": "Hierarchy of the relations"
+  },
+  {
+   "statement": "WMM: product of error and disturbance below 1 by more than seven standard errors",
+   "ok": true,
+   "part": "Hierarchy of the relations"
+  },
+  {
+   "statement": "WMM: left-hand side of Ozawa's relation above 1 by more than three standard errors",
+   "ok": true,
+   "part": "Hierarchy of the relations"
+  },
+  {
+   "statement": "PDM: product of error and disturbance below 1 by more than seven standard errors",
+   "ok": true,
+   "part": "Hierarchy of the relations"
+  },
+  {
+   "statement": "PDM: left-hand side of Ozawa's relation above 1 by more than three standard errors",
+   "ok": true,
+   "part": "Hierarchy of the relations"
+  },
+  {
+   "statement": "TSM: left-hand side of the tightened relation at theta_B = pi/3 within 2.5 standard errors of 3/4",
+   "ok": true,
+   "part": "Dependence on the commutator"
+  },
+  {
+   "statement": "WMM: left-hand side of the tightened relation at theta_B = pi/3 within 2.5 standard errors of 3/4",
+   "ok": true,
+   "part": "Dependence on the commutator"
+  },
+  {
+   "statement": "PDM: left-hand side of the tightened relation at theta_B = pi/3 within 2.5 standard errors of 3/4",
+   "ok": true,
+   "part": "Dependence on the commutator"
+  },
+  {
+   "statement": "simulation WMM theta_W=0.1: mean within 4 standard errors of the exact value",
+   "ok": true,
+   "part": "Coupling strength"
+  },
+  {
+   "statement": "simulation WMM theta_W=0.1: SD within 6% of the formula",
+   "ok": true,
+   "part": "Coupling strength"
+  },
+  {
+   "statement": "simulation PDM theta_W=0.1: mean within 4 standard errors of the exact value",
+   "ok": true,
+   "part": "Coupling strength"
+  },
+  {
+   "statement": "simulation PDM theta_W=0.1: SD within 6% of the formula",
+   "ok": true,
+   "part": "Coupling strength"
+  },
+  {
+   "statement": "simulation WMM theta_W=0.15: mean within 4 standard errors of the exact value",
+   "ok": true,
+   "part": "Coupling strength"
+  },
+  {
+   "statement": "simulation WMM theta_W=0.15: SD within 6% of the formula",
+   "ok": true,
+   "part": "Coupling strength"
+  },
+  {
+   "statement": "simulation PDM theta_W=0.15: mean within 4 standard errors of the exact value",
+   "ok": true,
+   "part": "Coupling strength"
+  },
+  {
+   "statement": "simulation PDM theta_W=0.15: SD within 6% of the formula",
+   "ok": true,
+   "part": "Coupling strength"
+  },
+  {
+   "statement": "simulation WMM theta_W=0.2: mean within 4 standard errors of the exact value",
+   "ok": true,
+   "part": "Coupling strength"
+  },
+  {
+   "statement": "simulation WMM theta_W=0.2: SD within 6% of the formula",
+   "ok": true,
+   "part": "Coupling strength"
+  },
+  {
+   "statement": "simulation PDM theta_W=0.2: mean within 4 standard errors of the exact value",
+   "ok": true,
+   "part": "Coupling strength"
+  },
+  {
+   "statement": "simulation PDM theta_W=0.2: SD within 6% of the formula",
+   "ok": true,
+   "part": "Coupling strength"
+  },
+  {
+   "statement": "simulation WMM theta_W=0.3: mean within 4 standard errors of the exact value",
+   "ok": true,
+   "part": "Coupling strength"
+  },
+  {
+   "statement": "simulation WMM theta_W=0.3: SD within 6% of the formula",
+   "ok": true,
+   "part": "Coupling strength"
+  },
+  {
+   "statement": "simulation PDM theta_W=0.3: mean within 4 standard errors of the exact value",
+   "ok": true,
+   "part": "Coupling strength"
+  },
+  {
+   "statement": "simulation PDM theta_W=0.3: SD within 6% of the formula",
+   "ok": true,
+   "part": "Coupling strength"
+  },
+  {
+   "statement": "simulation WMM theta_W=0.4: mean within 4 standard errors of the exact value",
+   "ok": true,
+   "part": "Coupling strength"
+  },
+  {
+   "statement": "simulation WMM theta_W=0.4: SD within 6% of the formula",
+   "ok": true,
+   "part": "Coupling strength"
+  },
+  {
+   "statement": "simulation PDM theta_W=0.4: mean within 4 standard errors of the exact value",
+   "ok": true,
+   "part": "Coupling strength"
+  },
+  {
+   "statement": "simulation PDM theta_W=0.4: SD within 6% of the formula",
+   "ok": true,
+   "part": "Coupling strength"
+  },
+  {
+   "statement": "simulation WMM theta_W=0.5: mean within 4 standard errors of the exact value",
+   "ok": true,
+   "part": "Coupling strength"
+  },
+  {
+   "statement": "simulation WMM theta_W=0.5: SD within 6% of the formula",
+   "ok": true,
+   "part": "Coupling strength"
+  },
+  {
+   "statement": "simulation PDM theta_W=0.5: mean within 4 standard errors of the exact value",
+   "ok": true,
+   "part": "Coupling strength"
+  },
+  {
+   "statement": "simulation PDM theta_W=0.5: SD within 6% of the formula",
+   "ok": true,
+   "part": "Coupling strength"
+  },
+  {
+   "statement": "simulation WMM theta_W=0.65: mean within 4 standard errors of the exact value",
+   "ok": true,
+   "part": "Coupling strength"
+  },
+  {
+   "statement": "simulation WMM theta_W=0.65: SD within 6% of the formula",
+   "ok": true,
+   "part": "Coupling strength"
+  },
+  {
+   "statement": "simulation PDM theta_W=0.65: mean within 4 standard errors of the exact value",
+   "ok": true,
+   "part": "Coupling strength"
+  },
+  {
+   "statement": "simulation PDM theta_W=0.65: SD within 6% of the formula",
+   "ok": true,
+   "part": "Coupling strength"
+  },
+  {
+   "statement": "simulation WMM theta_W=0.785398: mean within 4 standard errors of the exact value",
+   "ok": true,
+   "part": "Coupling strength"
+  },
+  {
+   "statement": "simulation WMM theta_W=0.785398: SD within 6% of the formula",
+   "ok": true,
+   "part": "Coupling strength"
+  },
+  {
+   "statement": "simulation PDM theta_W=0.785398: mean within 4 standard errors of the exact value",
+   "ok": true,
+   "part": "Coupling strength"
+  },
+  {
+   "statement": "simulation PDM theta_W=0.785398: SD within 6% of the formula",
+   "ok": true,
+   "part": "Coupling strength"
+  },
+  {
+   "statement": "estimates at weak coupling within 2.5 standard errors of the exact values",
+   "ok": true,
+   "part": "Coupling strength"
+  },
+  {
+   "statement": "mean standardized deviations at weak coupling within two standard errors of zero",
+   "ok": true,
+   "part": "Coupling strength"
+  },
+  {
+   "statement": "PDM at q = 0 and theta_W = 0.3 within two standard errors of the shift predicted from delta",
+   "ok": true,
+   "part": "Agreement with the exact values"
+  },
+  {
+   "statement": "standard error of the PDM at q = 0 and theta_W = 0.3 below one third of that of the WMM",
+   "ok": true,
+   "part": "Coupling strength"
+  },
+  {
+   "statement": "simulated SDs within 7% of the formulas",
+   "ok": true,
+   "part": "Comparison of the three methods"
+  },
+  {
+   "statement": "mean autocorrelation and mean correlation between circuits below 0.01 in magnitude",
+   "ok": true,
+   "part": "Execution on the quantum computer (appendix)"
+  },
+  {
+   "statement": "Pauli expectation values of the prepared states within 2.5 standard errors of the targets",
+   "ok": true,
+   "part": "Execution on the quantum computer (appendix)"
+  }
+ ]
+}
