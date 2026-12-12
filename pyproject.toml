@@ -1,0 +1,30 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "edur"
+version = "1.0.0"
+description = "Evaluation of the quantum root-mean-square error and disturbance of a qubit measurement by the three-state method, the weak measurement method and the probe decoherence method (pytket, Quantinuum Nexus)"
+readme = "README.md"
+requires-python = ">=3.12"
+authors = [{ name = "Haruki Emori" }]
+dependencies = [
+    "pytket>=2.18",
+    "numpy>=2.0",
+    "scipy>=1.13",
+    "matplotlib>=3.9",
+]
+
+[project.optional-dependencies]
+# Quantinuum Nexus (quantum computers and cloud emulators); needs an account
+nexus = ["qnexus>=0.51"]
+# offline check of the packed programs on the Aer simulator, and the tests
+test = ["pytest>=8", "pytket-qiskit[aer]>=0.79"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+filterwarnings = ["ignore::PendingDeprecationWarning:qiskit_aer"]

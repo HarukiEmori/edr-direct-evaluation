@@ -1,0 +1,14 @@
+# Direct dependencies at the versions with which the results were produced (Python 3.13.16, macOS arm64).
+# pyproject.toml declares the same packages with lower bounds.
+#   python3.13 -m venv .venv && .venv/bin/pip install -r requirements.txt && .venv/bin/pip install -e . --no-deps
+pytket==2.18.5
+numpy==2.5.4
+scipy==1.18.1
+matplotlib==3.11.2
+# Quantinuum Nexus (quantum computers and cloud emulators)
+qnexus==0.51.1
+# Tests: offline check of the packed programs on the Aer simulator
+pytket-qiskit[aer]==0.79.0
+qiskit==2.6.0
+qiskit-aer==0.18.0
+pytest==9.1.1

@@ -1,0 +1,62 @@
+#!/usr/bin/env python
+"""Submit data sets to a Quantinuum device or emulator through Quantinuum Nexus.
+
+    python scripts/nexus_submit.py --sets hw-core --device reimei-E --shots 500                 # dry run: plan and cost
+    python scripts/nexus_submit.py --sets hw-core --device reimei-E --shots 500 --submit        # emulator
+    python scripts/nexus_submit.py --sets hw-core --device reimei --shots 500 --submit --confirm-hardware
+
+Each data set becomes one execute job; circuits that are already stored or pending in the campaign directory
+``results/<campaign>/`` (default: the device name) are not submitted again.  Without ``--submit`` nothing is sent.
+A quantum processor additionally requires ``--confirm-hardware``, a clean working tree (the job record stores the
+commit), and an estimated cost below ``--max-cost``.  Run ``qnx login`` in a terminal beforehand.
+Results are fetched later with ``scripts/nexus_collect.py``.
+"""
+from __future__ import annotations
+
+import argparse
+import os
+
+from edur import nexus, provenance
+from edur.design import dataset
+
+
+def main(argv=None) -> None:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--sets", nargs="+", required=True)
+    ap.add_argument("--device", required=True, help="reimei (processor), reimei-E (emulator), reimei-SC (syntax checker)")
+    ap.add_argument("--shots", type=int, default=500)
+    ap.add_argument("--campaign", default=None, help="sub-directory of results/ (default: the device name)")
+    ap.add_argument("--project", default="edur")
+    ap.add_argument("--segments", type=int, default=12, help="circuits per program")
+    ap.add_argument("--max-cost", type=float, default=600.0, help="refuse a job whose estimate exceeds this many HQC")
+    ap.add_argument("--submit", action="store_true")
+    ap.add_argument("--confirm-hardware", action="store_true")
+    a = ap.parse_args(argv)
+    out_dir = os.path.join(provenance.ROOT, "results", a.campaign or a.device)
+    total = 0.0
+    for name in a.sets:
+        pts = dataset(name)
+        p = nexus.plan(pts, a.shots, out_dir, a.segments)
+        total += p["cost_estimate"]
+        print(f"{name}: {p['n_points']} points, {p['n_circuits']} circuits ({p['n_stored']} stored, {p['n_pending']} pending), "
+              f"to submit {p['n_submit']} circuits in {p['n_programs']} programs, {p['circuit_shots']} circuit-shots, "
+              f"estimated {p['cost_estimate']:.1f} HQC")
+        if not a.submit or not p["n_submit"]:
+            continue
+        if p["cost_estimate"] > a.max_cost:
+            raise SystemExit(f"estimate {p['cost_estimate']:.1f} HQC exceeds --max-cost {a.max_cost}")
+        if a.device in nexus.REAL_DEVICES and not a.confirm_hardware:
+            raise SystemExit("a quantum processor requires --confirm-hardware")
+        m = nexus.submit(pts, a.shots, a.device, out_dir, name=name, project=a.project, segments=a.segments)
+        provenance.show(dict(task=f"submission of {name}", entry="scripts/nexus_submit.py", program=m["program"],
+                             backend=dict(kind="Quantinuum Nexus", device=m["device"], project=m["project"]),
+                             job=dict(name=m["job_name"], id=m["job_id"], programs=m["n_programs"], circuits=m["n_circuits"],
+                                      shots=m["shots"], cost_estimate_hqc=round(m["cost_estimate"], 1),
+                                      max_cost_hqc=m["max_cost"]),
+                             submitted=m["submitted"], manifest=provenance.relative(os.path.join(out_dir, f"manifest-{m['job_name']}.json"))),
+                        title="Submission record")
+    print(f"total estimate of the listed sets: {total:.1f} HQC" + ("" if a.submit else "  (dry run: nothing was sent)"))
+
+
+if __name__ == "__main__":
+    main()
