@@ -1,0 +1,71 @@
+{
+ "task": "evaluation of the data set hw-half",
+ "entry": "scripts/nexus_collect.py",
+ "program": {
+  "repository": "https://github.com/HarukiEmori/edr-direct-evaluation",
+  "commit": "0188f1b76c5a8a47b15c359dc1dce3052a73720c",
+  "branch": "main",
+  "modified": [
+   "scripts/make_figures.py",
+   "scripts/nexus_submit.py",
+   "scripts/paper_numbers.py",
+   "scripts/verify_theory.py",
+   "src/edur/design.py",
+   "src/edur/figures.py",
+   "src/edur/nexus.py",
+   "tests/test_circuits.py",
+   "tests/test_programs.py"
+  ]
+ },
+ "environment": {
+  "python": "3.13.16",
+  "system": "Darwin arm64",
+  "packages": {
+   "numpy": "2.5.4",
+   "scipy": "1.18.1",
+   "pytket": "2.18.5",
+   "qnexus": "0.51.1",
+   "quantinuum-schemas": "7.8.2",
+   "pytket-qiskit": "0.79.0",
+   "matplotlib": "3.11.2"
+  }
+ },
+ "backend": {
+  "kind": "Quantinuum Nexus",
+  "device": "reimei"
+ },
+ "jobs": [
+  {
+   "name": "hw-core-reimei-20261119-124321",
+   "id": "8b2b145f-b234-4892-87d5-4f75e9c4f600",
+   "device": "reimei",
+   "shots": 500,
+   "programs": 7,
+   "circuits": 75,
+   "submitted": "2026-11-19T12:43:22-0800",
+   "queued": "2026-11-20T03:38:21+00:00",
+   "running": "2026-11-30T13:19:41+00:00",
+   "completed": "2026-11-30T18:59:01+00:00",
+   "cost_hqc": 431.0,
+   "commit": "2efd1e6285396cc5f7e2eba2a53bc374a6456d1a",
+   "modified": false
+  },
+  {
+   "name": "hw-half-reimei-20261214-033140",
+   "id": "4b6f8ca7-5982-40ff-9918-1c96cf39807f",
+   "device": "reimei",
+   "shots": 500,
+   "programs": 5,
+   "circuits": 60,
+   "submitted": "2026-12-14T03:31:43+0900",
+   "queued": "2026-12-13T18:31:54+00:00",
+   "running": "2026-12-14T02:16:14+00:00",
+   "completed": "2026-12-14T06:59:23+00:00",
+   "cost_hqc": 377.79999999999995,
+   "commit": "c30d7b844cdd87ad7a3889353990c9175a09df99",
+   "modified": false
+  }
+ ],
+ "output": "results/reimei/hw-half.json",
+ "evaluated": "2026-12-15T00:00:00+0900"
+}

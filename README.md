@@ -13,9 +13,9 @@ methods and tests error-disturbance relations with the evaluated values.
 - **WMM**, the weak measurement method: one circuit, joint readout of a weak probe and of the outcome.
 - **PDM**, the probe decoherence method: one circuit, one expectation value of a weak probe.
 
-The repository contains the package `edur` (circuits written with pytket, estimators, figures), the results
-of a shot-based simulation, and the record of the demonstration on the trapped-ion quantum computer
-`reimei`, which was accessed through Quantinuum Nexus.
+The repository contains the package `edur` (circuits written with pytket, estimators, figures), the record
+of the demonstration on the trapped-ion quantum computer `reimei`, which was accessed through Quantinuum
+Nexus, and the results of a shot-based simulation of the dependence on the coupling strength.
 
 ## Model
 
@@ -79,10 +79,9 @@ The following commands run offline.
 ```bash
 P=.venv/bin/python
 $P scripts/verify_theory.py                                        # formulas and estimators: every check prints PASS
-$P scripts/run_simulation.py --sets circle tilted                  # simulation with 500 shots per circuit (results/sim)
-$P scripts/run_simulation.py --sets strength circle-weak --reps 2000
+$P scripts/run_simulation.py --sets strength circle-weak --reps 2000                  # simulation with 500 shots per circuit (results/sim)
 $P scripts/run_simulation.py --sets circle tilted --reps 2000 --out results/sim-stat
-$P scripts/nexus_collect.py --campaign reimei --offline --sets hw-core hw-tilted hw-weak hw-pure hw-states
+$P scripts/nexus_collect.py --campaign reimei --offline --sets hw-core hw-tilted hw-weak hw-states hw-pure hw-pure-anti hw-half hw-states-half hw-arcs
 $P scripts/make_figures.py                                         # figures/*.pdf and *.png
 $P scripts/paper_numbers.py                                        # numbers and tables of the paper (results/paper_numbers.json)
 ```
@@ -94,8 +93,8 @@ its tables, and checks the statements of the paper that depend on the data.
 
 ## Demonstration on `reimei`
 
-Five jobs were executed on `reimei` from November 30 to December 1, 2026 (UTC), each circuit with 500 shots
-and without error mitigation.
+Nine jobs on `reimei` were completed from November 30 to December 1 and on December 14, 2026 (UTC), each
+circuit with 500 shots and without error mitigation.
 Up to 12 circuits are packed into one program, with a measurement and a reset of the qubits between the
 circuits, and a circuit that is shared by several data sets was executed once.
 
@@ -104,8 +103,12 @@ circuits, and a circuit that is shared by several data sets was executed once.
 | `hw-core` | `alpha = 0`, `theta_B = pi/2`, `theta_A` in `{0, pi/4, pi/2, 3pi/4, pi}`, optimal and anti-optimal correction | 75 | 7 |
 | `hw-tilted` | `alpha = 0`, `theta_B = pi/3`, `theta_A` in `{0, pi/6, pi/3}`, optimal correction | 25 | 3 |
 | `hw-weak` | `alpha = 0`, `theta_B = pi/2`, `theta_W = 0.3` at `theta_A` in `{0, pi/4, pi/2}` and `theta_W = 0.15` at `theta_A = pi/4` (WMM and PDM) | 16 | 2 |
+| `hw-states` | Pauli expectation values of the prepared input states with `alpha = 0` and `alpha = 1` | 6 | 1 |
 | `hw-pure` | `alpha = 1`, `theta_B = pi/2`, the five values of `theta_A`, optimal correction | 40 | 4 |
-| `hw-states` | Pauli expectation values of the prepared input states | 6 | 1 |
+| `hw-pure-anti` | `alpha = 1`, `theta_B = pi/2`, the five values of `theta_A`, anti-optimal correction | 20 | 2 |
+| `hw-half` | `alpha = 0.5`, `theta_B = pi/2`, the five values of `theta_A`, optimal and anti-optimal correction | 60 | 5 |
+| `hw-states-half` | Pauli expectation values of the prepared input state with `alpha = 0.5` | 3 | 1 |
+| `hw-arcs` | `alpha = 0`, `theta_B = pi/3`, `theta_A` in `{0, pi/6, pi/3}` and these values increased by `pi`, optimal and anti-optimal correction | 55 | 5 |
 
 The job `hw-states` contains 12 circuits, of which the paper uses the 6 circuits of the states with
 `alpha = 0` and `alpha = 1`.
@@ -122,8 +125,8 @@ $P scripts/nexus_collect.py --campaign reimei --sets hw-core                    
 
 | Path | Content |
 | :-- | :-- |
-| `results/sim/` | Shot-based simulation of the data sets `circle`, `tilted`, `strength`, and `circle-weak` (500 shots per circuit; the last two with 2000 repetitions) |
-| `results/sim-stat/` | The data sets `circle` and `tilted` with 2000 repetitions, for the statistics of the estimators |
+| `results/sim/` | Shot-based simulation of the data sets `strength` and `circle-weak` (500 shots per circuit, 2000 repetitions) |
+| `results/sim-stat/` | Shot-based simulation of the data sets `circle` and `tilted` (500 shots per circuit, 2000 repetitions), for the statistics of the estimators |
 | `results/reimei/` | Demonstration on `reimei` |
 | `results/paper_numbers.json` | Numbers and tables of the paper |
 

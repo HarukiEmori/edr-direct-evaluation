@@ -29,14 +29,24 @@ def main(argv=None) -> None:
     ap.add_argument("--project", default="edur")
     ap.add_argument("--segments", type=int, default=12, help="circuits per program")
     ap.add_argument("--max-cost", type=float, default=600.0, help="refuse a job whose estimate exceeds this many HQC")
+    ap.add_argument("--like", default=None, help="also leave out the circuits stored in this campaign, so that a checker "
+                                                 "or an emulator receives the programs a submission to it would contain")
     ap.add_argument("--submit", action="store_true")
     ap.add_argument("--confirm-hardware", action="store_true")
     a = ap.parse_args(argv)
     out_dir = os.path.join(provenance.ROOT, "results", a.campaign or a.device)
+    like = os.path.join(provenance.ROOT, "results", a.like) if a.like else None
+    if not a.submit and a.device in nexus.REAL_DEVICES + ("reimei-E",):
+        try:                                       # the device as the platform reports it now (nothing is sent)
+            rec = nexus.device_record(a.device)
+            noise = rec.get("noise_specs") or {}
+            print(f"{a.device}: state {rec['state']}, {rec['n_qubits']} qubits, error rates dated {noise.get('date')}")
+        except Exception as exc:
+            print(f"{a.device}: record not available ({type(exc).__name__})")
     total = 0.0
     for name in a.sets:
         pts = dataset(name)
-        p = nexus.plan(pts, a.shots, out_dir, a.segments)
+        p = nexus.plan(pts, a.shots, out_dir, a.segments, like=like)
         total += p["cost_estimate"]
         print(f"{name}: {p['n_points']} points, {p['n_circuits']} circuits ({p['n_stored']} stored, {p['n_pending']} pending), "
               f"to submit {p['n_submit']} circuits in {p['n_programs']} programs, {p['circuit_shots']} circuit-shots, "
@@ -47,9 +57,10 @@ def main(argv=None) -> None:
             raise SystemExit(f"estimate {p['cost_estimate']:.1f} HQC exceeds --max-cost {a.max_cost}")
         if a.device in nexus.REAL_DEVICES and not a.confirm_hardware:
             raise SystemExit("a quantum processor requires --confirm-hardware")
-        m = nexus.submit(pts, a.shots, a.device, out_dir, name=name, project=a.project, segments=a.segments)
+        m = nexus.submit(pts, a.shots, a.device, out_dir, name=name, project=a.project, segments=a.segments, like=like)
         provenance.show(dict(task=f"submission of {name}", entry="scripts/nexus_submit.py", program=m["program"],
                              backend=dict(kind="Quantinuum Nexus", device=m["device"], project=m["project"]),
+                             device=dict(state=m["device_state"], error_rates_dated=m["device_noise_date"]),
                              job=dict(name=m["job_name"], id=m["job_id"], programs=m["n_programs"], circuits=m["n_circuits"],
                                       shots=m["shots"], cost_estimate_hqc=round(m["cost_estimate"], 1),
                                       max_cost_hqc=m["max_cost"]),

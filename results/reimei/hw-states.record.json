@@ -3,9 +3,19 @@
  "entry": "scripts/nexus_collect.py",
  "program": {
   "repository": "https://github.com/HarukiEmori/edr-direct-evaluation",
-  "commit": "81b0010668b86e54d685591e637e7974c095a398",
+  "commit": "0188f1b76c5a8a47b15c359dc1dce3052a73720c",
   "branch": "main",
-  "modified": []
+  "modified": [
+   "scripts/make_figures.py",
+   "scripts/nexus_submit.py",
+   "scripts/paper_numbers.py",
+   "scripts/verify_theory.py",
+   "src/edur/design.py",
+   "src/edur/figures.py",
+   "src/edur/nexus.py",
+   "tests/test_circuits.py",
+   "tests/test_programs.py"
+  ]
  },
  "environment": {
   "python": "3.13.16",
@@ -42,5 +52,5 @@
   }
  ],
  "output": "results/reimei/hw-states.json",
- "evaluated": "2026-12-12T07:04:21-0800"
+ "evaluated": "2026-12-15T00:00:00+0900"
 }

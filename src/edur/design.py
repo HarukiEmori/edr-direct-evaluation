@@ -15,7 +15,7 @@ import numpy as np
 from . import theory as T
 from .circuits import CircuitSpec, specs_for
 
-__all__ = ["Point", "circuits_of", "dataset", "DATASETS", "HARDWARE_SETS", "PI"]
+__all__ = ["Point", "circuits_of", "dataset", "DATASETS", "HARDWARE_SETS", "PI", "arcs"]
 
 PI = np.pi
 THETA_W_WEAK = 0.3
@@ -119,6 +119,24 @@ def tilted(theta_bs=(PI / 3, PI / 6), alphas=(1.0, 0.5, 0.0), n_theta: int = 4,
     return out
 
 
+def arcs(theta_b: float = PI / 3, alpha: float = 0.0, n_arc: int = 3, methods=("tsm", "wmm", "pdm"),
+         theta_ws=(THETA_W_STRONG,)) -> list:
+    """Non-maximally incompatible B: settings on the four arcs on which the bound for dichotomic observables is attained.
+
+    For ``0 < theta_B < pi`` the projective measurement of the detuned observable attains the bound if
+    ``theta_A`` lies in ``[0, theta_B]`` or in ``[pi, pi + theta_B]``, with the optimal as well as with the
+    anti-optimal correction.  In the plane of the error and the disturbance these four arcs are the boundaries of
+    the four parts of the forbidden region, one at each corner of the square ``[0, 2] x [0, 2]``.  Each arc is
+    evaluated at ``n_arc`` equidistant angles.
+    """
+    out = []
+    for shift in (0.0, PI):
+        for ta in shift + np.linspace(0, theta_b, n_arc):
+            for c in ("opt", "anti"):
+                out += _settings(methods, theta_ws, alpha=alpha, theta_a=float(ta), theta_b=theta_b, correction=c)
+    return out
+
+
 def strength(theta_as=(0.0, PI / 4, PI / 2), theta_ws=(0.1, 0.15, 0.2, 0.3, 0.4, 0.5, 0.65, PI / 4),
              methods=("wmm", "wmmp", "pdm"), alpha: float = 0.0) -> list:
     """Dependence on the coupling strength at fixed settings (optimal correction)."""
@@ -154,10 +172,30 @@ def _hw_pure() -> list:
     return circle(alphas=(1.0,), n_theta=5, corrections=("opt",))
 
 
+def _hw_pure_anti() -> list:
+    """Pure state |+>, five detuning angles, anti-optimal correction (the error circuits are those of hw-pure)."""
+    return circle(alphas=(1.0,), n_theta=5, corrections=("anti",))
+
+
+def _hw_half() -> list:
+    """Mixture alpha = 0.5, B = Y, five detuning angles, optimal and anti-optimal correction."""
+    return circle(alphas=(0.5,), n_theta=5, corrections=("opt", "anti"))
+
+
+def _hw_arcs() -> list:
+    """Maximally mixed state, theta_B = pi/3: three detuning angles on each of the four arcs of the boundary."""
+    return arcs(theta_b=PI / 3, alpha=0.0, n_arc=3)
+
+
 def _hw_states() -> list:
     """Pauli expectation values of the four input states used on the device."""
     states = ((0.0, "x"), (1.0, "x"), (0.5, "y"), (0.5, "z"))
     return [Point("tomo", basis, alpha=a, axis=ax) for a, ax in states for basis in ("x", "y", "z")]
+
+
+def _hw_states_half() -> list:
+    """Pauli expectation values of the mixture alpha = 0.5 polarized along x."""
+    return [Point("tomo", basis, alpha=0.5, axis="x") for basis in ("x", "y", "z")]
 
 
 HARDWARE_SETS = {
@@ -166,6 +204,10 @@ HARDWARE_SETS = {
     "hw-weak": _hw_weak,
     "hw-pure": _hw_pure,
     "hw-states": _hw_states,
+    "hw-pure-anti": _hw_pure_anti,
+    "hw-half": _hw_half,
+    "hw-arcs": _hw_arcs,
+    "hw-states-half": _hw_states_half,
 }
 
 

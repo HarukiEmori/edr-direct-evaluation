@@ -12,6 +12,8 @@ The work is split into two steps, because a job may wait in the queue of a devic
 A campaign directory (``results/<campaign>/``) holds
 
 ``manifest-*.json``   one per job
+``device-*.json``     record of the device asked from the platform when a job is submitted (state, qubits,
+                      error rates with their date, benchmarks)
 ``backend-*.json``    snapshot of the device returned with the results of a job (error rates, gate set)
 ``shots/<hash>.npz``  shot table (n_shots, n_bits) of one circuit; ``index.json`` maps circuit keys to files
 ``jobs.jsonl``        log of submissions and completions
@@ -34,8 +36,8 @@ from .design import circuits_of
 from .estimators import counts_from_shots
 from .programs import build_program, pack, parse_shots, program_bits, program_cost
 
-__all__ = ["login_status", "plan", "submit", "status", "collect", "refresh_backends", "load_shots", "counts_of",
-           "REAL_DEVICES"]
+__all__ = ["login_status", "device_record", "plan", "submit", "status", "collect", "refresh_backends", "load_shots",
+           "counts_of", "REAL_DEVICES"]
 
 REAL_DEVICES = ("reimei",)       # devices that are quantum processors (everything else here is an emulator or checker)
 
@@ -49,6 +51,30 @@ def login_status() -> str:
     except Exception as exc:
         return f"Nexus login: NOT valid ({type(exc).__name__}).  Run `qnx login` in a terminal."
     return "Nexus login: valid"
+
+
+def device_record(device: str) -> dict:
+    """Record of ``device`` as the platform reports it now: state, qubits, gate zones, error rates and benchmarks.
+
+    The error rates carry the date of the calibration they come from (``noise_specs["date"]``), which can be
+    older than the day of the request.  The record is asked at the start of every submission, see :func:`submit`.
+    """
+    import qnexus as qnx
+
+    found = [d for d in qnx.devices.get_all(issuers=[qnx.devices.IssuerEnum.QUANTINUUM]) if d.device_name == device]
+    if not found:
+        raise KeyError(f"device {device!r} is not listed by the platform")
+    info = found[0].backend_info
+    misc = dict(info.misc or {})
+    try:
+        state = str(qnx.devices.status(qnx.QuantinuumConfig(device_name=device))).split(".")[-1]
+    except Exception as exc:                       # the state is informative only
+        state = f"unavailable ({type(exc).__name__})"
+    keys = ("system_type", "connectivity", "n_gate_zones", "max_n_shots", "max_classical_register_width", "batching",
+            "emulator", "syntax_checker", "noise_specs", "benchmarks")
+    return dict(device=device, asked=provenance.now(), state=state, n_qubits=int(info.n_nodes),
+                gate_set=sorted(g.name for g in info.gate_set), backend_version=info.version,
+                **{k: misc[k] for k in keys if k in misc})
 
 
 def _hash(key: str) -> str:
@@ -84,10 +110,16 @@ def _pending_keys(out_dir: str) -> set:
     return keys
 
 
-def plan(points: list, shots: int, out_dir: str, segments: int = 12, seed: int = 0) -> dict:
-    """What a submission would contain: programs, circuits, shots and the cost estimate (nothing is sent)."""
+def plan(points: list, shots: int, out_dir: str, segments: int = 12, seed: int = 0, like: str | None = None) -> dict:
+    """What a submission would contain: programs, circuits, shots and the cost estimate (nothing is sent).
+
+    With ``like`` (another campaign directory) the circuits stored there are left out as well, so that a checker
+    or an emulator receives exactly the programs that a submission to that campaign would contain.
+    """
     specs = circuits_of(points)
     done = set(_load_index(out_dir)) if os.path.isdir(out_dir) else set()
+    if like is not None:
+        done |= set(_load_index(like))
     pending = _pending_keys(out_dir) if os.path.isdir(out_dir) else set()
     todo = [s for s in specs if s.key not in done and s.key not in pending]
     programs = pack(todo, segments, seed)
@@ -99,7 +131,8 @@ def plan(points: list, shots: int, out_dir: str, segments: int = 12, seed: int =
 
 
 def submit(points: list, shots: int, device: str, out_dir: str, name: str, project: str = "edur",
-           segments: int = 12, seed: int = 0, cost_margin: float = 2.0, allow_dirty: bool = False) -> dict | None:
+           segments: int = 12, seed: int = 0, cost_margin: float = 2.0, allow_dirty: bool = False,
+           like: str | None = None) -> dict | None:
     """Start one execute job with the circuits of ``points`` that are neither stored nor pending.
 
     Returns the manifest, or ``None`` if nothing had to be submitted.  For a quantum processor the working
@@ -108,7 +141,7 @@ def submit(points: list, shots: int, device: str, out_dir: str, name: str, proje
     import qnexus as qnx
 
     os.makedirs(os.path.join(out_dir, "shots"), exist_ok=True)
-    p = plan(points, shots, out_dir, segments, seed)
+    p = plan(points, shots, out_dir, segments, seed, like)
     if not p["n_submit"]:
         return None
     prog_info = provenance.program_info()
@@ -119,17 +152,22 @@ def submit(points: list, shots: int, device: str, out_dir: str, name: str, proje
     qnx.context.set_active_project(project_ref)
     stamp = time.strftime("%Y%m%d-%H%M%S")
     job_name = f"{name}-{device}-{stamp}"
+    record = device_record(device)                 # the device as reported at the start of the run
+    with open(os.path.join(out_dir, f"device-{job_name}.json"), "w") as f:
+        json.dump(record, f, indent=1, default=str)
     refs = [qnx.circuits.upload(circuit=build_program(prog, f"{job_name}-p{j:03d}"), name=f"{job_name}-p{j:03d}",
                                 project=project_ref) for j, prog in enumerate(p["programs"])]
     max_cost = [float(np.ceil(cost_margin * c)) for c in p["program_costs"]]
+    # the programs consist of native gates only, so that the platform must not optimize them (``no_opt``)
     job = qnx.start_execute_job(programs=refs, n_shots=[int(shots)] * len(refs),
-                                backend_config=qnx.QuantinuumConfig(device_name=device), name=job_name,
+                                backend_config=qnx.QuantinuumConfig(device_name=device, no_opt=True), name=job_name,
                                 project=project_ref, max_cost=max_cost)
     manifest = dict(
         name=name, job_name=job_name, job_id=str(job.id), device=device, project=project, shots=int(shots),
-        submitted=provenance.now(), state="submitted", n_circuits=p["n_submit"], n_programs=p["n_programs"],
+        submitted=provenance.now(), state="submitted", no_opt=True, n_circuits=p["n_submit"], n_programs=p["n_programs"],
         circuit_shots=p["circuit_shots"], cost_estimate=p["cost_estimate"], max_cost=float(sum(max_cost)),
         segments=segments, seed=seed, program=prog_info, environment=provenance.environment_info(),
+        device_state=record["state"], device_noise_date=(record.get("noise_specs") or {}).get("date"),
         programs=[dict(ref_id=str(r.id), keys=[s.key for s in prog], cost_estimate=c)
                   for r, prog, c in zip(refs, p["programs"], p["program_costs"])],
         specs={s.key: _spec_dict(s) for prog in p["programs"] for s in prog},
@@ -139,7 +177,8 @@ def submit(points: list, shots: int, device: str, out_dir: str, name: str, proje
         json.dump(manifest, f, indent=1)
     _log(out_dir, dict(event="submitted", job_name=job_name, job_id=manifest["job_id"], device=device, shots=int(shots),
                        programs=p["n_programs"], circuits=p["n_submit"], cost_estimate=p["cost_estimate"],
-                       commit=prog_info["commit"], modified=bool(prog_info["modified"]), time=manifest["submitted"]))
+                       commit=prog_info["commit"], modified=bool(prog_info["modified"]), time=manifest["submitted"],
+                       device_state=manifest["device_state"], device_noise_date=manifest["device_noise_date"]))
     return manifest
 
 

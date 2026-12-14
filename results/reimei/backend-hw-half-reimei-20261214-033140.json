@@ -1,0 +1,47 @@
+{
+ "name": "reimei Snapshot",
+ "device_name": "reimei",
+ "version": "0.1.0",
+ "gate_set": [
+  36
+ ],
+ "n_cl_reg": 4000,
+ "supports_fast_feedforward": true,
+ "supports_reset": true,
+ "supports_midcircuit_measurement": true,
+ "all_node_gate_errors": null,
+ "all_edge_gate_errors": null,
+ "all_readout_errors": null,
+ "averaged_node_gate_errors": null,
+ "averaged_edge_gate_errors": null,
+ "averaged_readout_errors": null,
+ "misc": {
+  "noise_specs": {
+   "1q_gate_error": {
+    "p1": 2.8e-05,
+    "p1_unc": 5e-06
+   },
+   "2q_gate_error": {
+    "p2": 0.0012,
+    "p2_unc": 7e-05
+   },
+   "crosstalk_error": {
+    "p_crosstalk_meas": 4.1e-05,
+    "p_crosstalk_meas_unc": 6e-07
+   },
+   "date": "2026-09-10",
+   "memory_error": {
+    "memory_error": 0.00028,
+    "memory_error_unc": 3e-05
+   },
+   "spam_error": {
+    "p_meas_0": 0.0007,
+    "p_meas_0_unc": 9e-05,
+    "p_meas_1": 0.004,
+    "p_meas_1_unc": 0.0002
+   }
+  }
+ },
+ "n_qubits": 56,
+ "connectivity": "FullyConnected"
+}

@@ -45,7 +45,8 @@ def test_native_circuits_reproduce_the_distributions():
 def test_native_angles_are_reduced():
     from pytket import OpType
 
-    for name in ("hw-core", "hw-weak", "hw-states", "hw-tilted", "hw-pure"):
+    for name in ("hw-core", "hw-weak", "hw-states", "hw-tilted", "hw-pure", "hw-pure-anti", "hw-half", "hw-arcs",
+                 "hw-states-half"):
         for spec in circuits_of(dataset(name)):
             for cmd in C.native_circuit(spec).get_commands():
                 if cmd.op.type == OpType.ZZPhase:
@@ -88,7 +89,34 @@ def test_state_verification_circuits():
 
 def test_datasets_build():
     for name in ("circle", "circle-weak", "tilted", "strength", "hw-core", "hw-tilted", "hw-weak", "hw-pure",
-                 "hw-states"):
+                 "hw-states", "hw-pure-anti", "hw-half", "hw-arcs", "hw-states-half"):
         pts = dataset(name)
         assert pts and len({p.id for p in pts}) == len(pts)
         assert circuits_of(pts)
+
+
+def test_hardware_sets_share_circuits():
+    keys = lambda name: {s.key for s in circuits_of(dataset(name))}
+    # the anti-optimal correction changes the disturbance circuits only; the eigenstate circuits do not depend on the state
+    new = keys("hw-pure-anti") - keys("hw-pure") - keys("hw-core")
+    assert len(new) == 20 and all(k.split("|")[1] == "dist" and k.split("|")[2] != "eig" for k in new)
+    assert len(keys("hw-half") - keys("hw-core")) == 60
+    assert keys("hw-tilted") <= keys("hw-arcs")
+    for name in ("hw-pure-anti", "hw-half", "hw-arcs"):          # every point reproduces its exact value
+        for p in dataset(name):
+            assert abs(Es.exact_value(p.specs, C.exact_distribution, p.mean_o) - p.exact) < 1e-9
+
+
+def test_arcs_attain_the_bound_for_dichotomic_observables():
+    def gap(p):
+        eps2, eta2 = T.qrms_closed_form(p.setting)
+        et, nt = eps2 * (1 - eps2 / 4), eta2 * (1 - eta2 / 4)
+        lhs = et + nt + 2 * np.sqrt(max(et, 0.0) * max(nt, 0.0)) * abs(np.cos(p.theta_b))
+        return lhs - np.sin(p.theta_b) ** 2
+
+    pts = dataset("hw-arcs")
+    assert len({(round(p.theta_a, 9), p.correction) for p in pts}) == 12
+    assert max(abs(gap(p)) for p in pts) < 1e-12
+    for ta in (np.pi / 2, 2 * np.pi / 3, 1.6 * np.pi):        # outside the arcs the measurement is not optimal
+        for corr in ("opt", "anti"):
+            assert gap(Point("pdm", "err", 0.0, "x", ta, np.pi / 3, corr, 0.0, np.pi / 4)) > 1e-2

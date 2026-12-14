@@ -5,6 +5,7 @@ import sys
 import types
 
 import numpy as np
+import pytest
 
 from edur import circuits as C, estimators as Es, programs as Pg
 from edur.design import circuits_of, dataset
@@ -52,7 +53,13 @@ class _FakeNexus:
         self.context = ns(set_active_project=lambda p: None)
         self.circuits = ns(upload=self._upload)
         self.jobs_api = None
-        self.QuantinuumConfig = lambda device_name: ns(device_name=device_name)
+        self.QuantinuumConfig = lambda device_name, **options: ns(device_name=device_name, **options)
+        info = ns(n_nodes=56, version="0", gate_set=[ns(name="PhasedX"), ns(name="ZZPhase")],
+                  misc=dict(system_type="emulator", connectivity="all-to-all", n_gate_zones="4",
+                            noise_specs=dict(date="2026-09-10", p2=1.2e-3)))
+        self.devices = ns(IssuerEnum=ns(QUANTINUUM="quantinuum"),
+                          get_all=lambda issuers: [ns(device_name="reimei-E", backend_info=info)],
+                          status=lambda config: "DeviceStateEnum.ONLINE")
 
     def _upload(self, circuit, name, project):
         ref = types.SimpleNamespace(id=f"ref-{len(self.programs)}")
@@ -61,7 +68,7 @@ class _FakeNexus:
 
     def start_execute_job(self, programs, n_shots, backend_config, name, project, max_cost):
         job = types.SimpleNamespace(id=f"job-{len(self.jobs)}")
-        self.jobs[job.id] = dict(refs=programs, shots=n_shots, name=name)
+        self.jobs[job.id] = dict(refs=programs, shots=n_shots, name=name, config=backend_config)
         return job
 
 
@@ -85,7 +92,7 @@ def test_submit_and_collect_with_a_fake_service(tmp_path, monkeypatch):
     fake.jobs_ns = types.SimpleNamespace(get=lambda id: types.SimpleNamespace(id=id), status=lambda job: status,
                                          results=results, cost=lambda job: 12.5)
     module = types.ModuleType("qnexus")
-    for attr in ("projects", "context", "circuits", "QuantinuumConfig", "start_execute_job"):
+    for attr in ("projects", "context", "circuits", "devices", "QuantinuumConfig", "start_execute_job"):
         setattr(module, attr, getattr(fake, attr))
     module.jobs = fake.jobs_ns
     monkeypatch.setitem(sys.modules, "qnexus", module)
@@ -96,6 +103,14 @@ def test_submit_and_collect_with_a_fake_service(tmp_path, monkeypatch):
     assert plan["n_submit"] == len(circuits_of(pts)) and plan["cost_estimate"] > 0
     manifest = nexus.submit(pts, 200, "reimei-E", out_dir, name="test")
     assert manifest["state"] == "submitted" and manifest["n_circuits"] == plan["n_submit"]
+    # the programs consist of native gates: the optimization of the platform is switched off explicitly and recorded
+    assert fake.jobs[manifest["job_id"]]["config"].no_opt is True and manifest["no_opt"] is True
+    # the record of the device is asked at the start of the submission and stored next to the manifest
+    record = json.load(open(os.path.join(out_dir, f"device-{manifest['job_name']}.json")))
+    assert record["state"] == "ONLINE" and record["n_qubits"] == 56 and record["noise_specs"]["date"] == "2026-09-10"
+    assert manifest["device_state"] == "ONLINE" and manifest["device_noise_date"] == "2026-09-10"
+    with pytest.raises(KeyError):
+        nexus.device_record("no-such-device")
     assert nexus.submit(pts, 200, "reimei-E", out_dir, name="test") is None          # pending: nothing is resubmitted
     rows = nexus.collect(out_dir)
     assert rows[0]["state"] == "collected" and rows[0]["cost"] == 12.5

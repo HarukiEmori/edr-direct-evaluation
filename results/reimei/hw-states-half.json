@@ -1,0 +1,115 @@
+{
+ "meta": {
+  "name": "hw-states-half",
+  "backend": "nexus",
+  "device": "reimei",
+  "shots": 500,
+  "n_points": 3,
+  "n_circuits": 3,
+  "created": "2026-12-15T00:00:00+0900",
+  "jobs": [
+   {
+    "name": "hw-states-half-reimei-20261214-033143",
+    "id": "48f69335-5c5c-4f6f-ad1b-2779c038aea3",
+    "device": "reimei",
+    "shots": 500,
+    "programs": 1,
+    "circuits": 3,
+    "submitted": "2026-12-14T03:31:44+0900",
+    "queued": "2026-12-13T18:31:58+00:00",
+    "running": null,
+    "completed": "2026-12-14T03:36:17+00:00",
+    "cost_hqc": 14.6,
+    "commit": "c30d7b844cdd87ad7a3889353990c9175a09df99",
+    "modified": false
+   }
+  ],
+  "versions": {
+   "python": "3.13.16",
+   "numpy": "2.5.4",
+   "pytket": "2.18.5"
+  }
+ },
+ "counts": {
+  "tomo|x|-|0.5|x|0|-|-|-|-|x": [
+   382,
+   118
+  ],
+  "tomo|y|-|0.5|x|0|-|-|-|-|x": [
+   259,
+   241
+  ],
+  "tomo|z|-|0.5|x|0|-|-|-|-|x": [
+   267,
+   233
+  ]
+ },
+ "points": [
+  {
+   "method": "tomo",
+   "quantity": "x",
+   "alpha": 0.5,
+   "axis": "x",
+   "theta_a": 0.0,
+   "theta_b": 1.5707963267948966,
+   "correction": "opt",
+   "phi": 0.0,
+   "theta_w": null,
+   "id": "tomo|x|a=0.5|x|ta=0|tb=1.5708|opt|phi=0|tw=-",
+   "exact": 0.5,
+   "estimate": 0.528,
+   "se": 0.03801739924416952,
+   "n_circuits": 1,
+   "shots": [
+    500
+   ],
+   "var_terms": [
+    0.7500000000000001
+   ]
+  },
+  {
+   "method": "tomo",
+   "quantity": "y",
+   "alpha": 0.5,
+   "axis": "x",
+   "theta_a": 0.0,
+   "theta_b": 1.5707963267948966,
+   "correction": "opt",
+   "phi": 0.0,
+   "theta_w": null,
+   "id": "tomo|y|a=0.5|x|ta=0|tb=1.5708|opt|phi=0|tw=-",
+   "exact": 0.0,
+   "estimate": 0.036,
+   "se": 0.044737130234775754,
+   "n_circuits": 1,
+   "shots": [
+    500
+   ],
+   "var_terms": [
+    1.0
+   ]
+  },
+  {
+   "method": "tomo",
+   "quantity": "z",
+   "alpha": 0.5,
+   "axis": "x",
+   "theta_a": 0.0,
+   "theta_b": 1.5707963267948966,
+   "correction": "opt",
+   "phi": 0.0,
+   "theta_w": null,
+   "id": "tomo|z|a=0.5|x|ta=0|tb=1.5708|opt|phi=0|tw=-",
+   "exact": 0.0,
+   "estimate": 0.068,
+   "se": 0.04466252884651665,
+   "n_circuits": 1,
+   "shots": [
+    500
+   ],
+   "var_terms": [
+    1.0
+   ]
+  }
+ ]
+}

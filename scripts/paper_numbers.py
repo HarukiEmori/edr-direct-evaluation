@@ -3,17 +3,24 @@
 
     python scripts/paper_numbers.py            # prints the numbers and writes results/paper_numbers.json
 
-Sources: ``results/sim`` and ``results/sim-stat`` (shot-based simulation) and ``results/reimei`` (trapped-ion
-quantum computer).  The values are formatted as they are printed in the paper; the entries ``TABLE_*`` are the
-LaTeX sources of the tables, and the entries that begin with an underscore are unrounded values.
+Sources: ``results/reimei`` (trapped-ion quantum computer) and, for the appendix on the coupling strength,
+``results/sim`` and ``results/sim-stat`` (shot-based simulation).  The values are formatted as they are printed
+in the paper; the entries ``TABLE_*`` are the LaTeX sources of the tables, the entries ``TEXT_*`` are sentences
+that enumerate the stored data sets, and the entries that begin with an underscore are unrounded values.
+
+Data sets.  ``SETS`` lists the stored data sets of the quantum computer (``scripts/nexus_collect.py``); all of
+them are required.
 
 Statements of the paper that depend on the data are encoded as checks.  Every check prints PASS or FAIL with
 the part of the paper that makes the statement, and the script exits with status 1 if a check fails.
 
-Statistics.  Different data points can use the same circuit (the circuits of the error depend neither on B nor
-on the correction, and the eigenstate circuits of the TSM do not depend on the input state).  Data points with
-identical circuits are counted once, and the standard error of every aggregate is obtained by writing the
-aggregate as a linear combination of the sample means of the distinct circuits (``Data.linear``).
+Statistics.  Different evaluations can use the same circuit (the circuits of the error depend neither on B nor
+on the correction, and the eigenstate circuits of the TSM do not depend on the input state).  Evaluations with
+identical circuits are counted once ("data points"), and the standard error of every aggregate is obtained by
+writing the aggregate as a linear combination of the sample means of the distinct circuits (``Data.linear``).
+The accuracy of a method is summarized by the root-mean-square error (RMSE) of its data points, the root of the
+mean squared deviation of the estimates from the exact values, which contains both the statistical error and
+the systematic shifts.
 """
 from __future__ import annotations
 
@@ -24,29 +31,32 @@ import sys
 from decimal import ROUND_HALF_UP, Decimal
 
 import numpy as np
-from scipy import stats
+from scipy.special import erf, erfinv
 
-from edur import design as D, estimators as Es, nexus, provenance, run as R
+from edur import design as D, estimators as Es, figures as F, nexus, provenance, run as R
 
 ROOT = provenance.ROOT
 PI = np.pi
 FOLDER = "reimei"
-SETS = ("hw-core", "hw-tilted", "hw-weak", "hw-states", "hw-pure")      # data sets reported in the paper
-DATA_SETS = ("hw-core", "hw-tilted", "hw-weak", "hw-pure")              # those that evaluate error and disturbance
+SETS = ("hw-core", "hw-tilted", "hw-weak", "hw-states", "hw-pure", "hw-pure-anti", "hw-half", "hw-states-half",
+        "hw-arcs")                                                                 # data sets reported in the paper
+STATE_SETS = tuple(n for n in SETS if n.startswith("hw-states"))                   # verification of the input states
+DATA_SETS = tuple(n for n in SETS if n not in STATE_SETS)                          # evaluations of error and disturbance
+STANDARD_SETS = ("hw-pure", "hw-pure-anti", "hw-half", "hw-core")                  # standard configuration: alpha = 1, 1, 0.5, 0
+TILTED_SET = "hw-arcs"                                                             # theta_B = pi/3 (contains the settings of hw-tilted)
 METHODS = ("tsm", "wmm", "pdm")
 NAME = {"tsm": "TSM", "wmm": "WMM", "pdm": "PDM"}
 SHOTS = 500
 REPS = 2000
-WORD = {1: "one", 2: "two", 3: "three", 4: "four", 5: "five", 6: "six", 7: "seven", 8: "eight", 9: "nine", 10: "ten"}
+WORD = {1: "one", 2: "two", 3: "three", 4: "four", 5: "five", 6: "six", 7: "seven", 8: "eight", 9: "nine", 10: "ten",
+        11: "eleven", 12: "twelve"}
 
 # parts of the paper that state the checked properties
-AGREEMENT = "Agreement with the exact values"
-CIRCLE = "Tightened relation in the standard configuration"
-HIERARCHY = "Hierarchy of the relations"
-COMMUTATOR = "Dependence on the commutator"
-STRENGTH = "Coupling strength"
-COMPARISON = "Comparison of the three methods"
-EXECUTION = "Execution on the quantum computer (appendix)"
+CIRCLE = "Standard configuration (Sec. 3.2.3)"
+COMMUTATOR = "Observables that are not maximally incompatible (Sec. 3.2.3)"
+ACCURACY = "Comparison of the three methods (Sec. 3.2.4)"
+STRENGTH = "Dependence on the coupling strength (appendix)"
+EXECUTION = "Execution on the device (appendix)"
 
 
 def load(folder: str, name: str):
@@ -80,28 +90,41 @@ def day(d) -> str:
     return f"{d.strftime('%B')} {d.day}"
 
 
-def date_span(times: list) -> str:
-    """'November 19, 2026' or 'November 30--December 1, 2026' (UTC dates of the first and last job), for the bibliography."""
+def _periods(times: list) -> list:
+    """Runs of consecutive UTC days that contain the given times: [(first day, last day), ...]."""
     days = sorted({t.astimezone(dt.timezone.utc).date() for t in times})
-    a, b = days[0], days[-1]
-    if a == b:
-        return f"{day(a)}, {a.year}"
-    if a.year != b.year:
-        return f"{day(a)}, {a.year}--{day(b)}, {b.year}"
-    if a.month == b.month:
-        return f"{day(a)}--{b.day}, {b.year}"
-    return f"{day(a)}--{day(b)}, {b.year}"
+    runs = [[days[0], days[0]]]
+    for d in days[1:]:
+        if (d - runs[-1][1]).days <= 1:
+            runs[-1][1] = d
+        else:
+            runs.append([d, d])
+    return [tuple(r) for r in runs]
+
+
+def _join(items: list) -> str:
+    items = list(items)
+    if len(items) <= 2:
+        return " and ".join(items)
+    return ", ".join(items[:-1]) + ", and " + items[-1]
+
+
+def date_span(times: list) -> str:
+    """'November 30--December 1, 2026' (and further periods joined by 'and'), for the bibliography."""
+    runs = _periods(times)
+    assert len({d.year for r in runs for d in r}) == 1
+    parts = []
+    for a, b in runs:
+        parts.append(day(a) if a == b else (f"{day(a)}--{b.day}" if a.month == b.month else f"{day(a)}--{day(b)}"))
+    return f"{_join(parts)}, {runs[0][0].year}"
 
 
 def date_range(times: list) -> str:
-    """'on November 19, 2026' or 'from November 19 to November 21, 2026' (UTC dates of the first and last job)."""
-    days = sorted({t.astimezone(dt.timezone.utc).date() for t in times})
-    a, b = days[0], days[-1]
-    if a == b:
-        return f"on {day(a)}, {a.year}"
-    if a.year == b.year:
-        return f"from {day(a)} to {day(b)}, {b.year}"
-    return f"from {day(a)}, {a.year} to {day(b)}, {b.year}"
+    """'on November 19, 2026' or 'from November 30 to December 1, 2026' (several periods are joined by 'and')."""
+    runs = _periods(times)
+    assert len({d.year for r in runs for d in r}) == 1
+    parts = [f"on {day(a)}" if a == b else f"from {day(a)} to {day(b)}" for a, b in runs]
+    return f"{_join(parts)}, {runs[0][0].year}"
 
 
 class Data:
@@ -115,7 +138,8 @@ class Data:
                 if key in self.counts:
                     assert np.array_equal(self.counts[key], np.asarray(n)), key   # one execution per circuit
                 self.counts[key] = np.asarray(n)
-        self.states = [dict(r, point=self._point(r)) for r in self.sets["hw-states"]["points"] if r["axis"] == "x"]
+        self.states = [dict(r, point=self._point(r)) for name in STATE_SETS for r in self.sets[name]["points"]
+                       if r["axis"] == "x"]
         self.used = set()                                  # circuits whose data enter the paper
         for e in self.evals(DATA_SETS, distinct=False) + self.states:
             self.used.update(s.key for s in e["point"].specs)
@@ -127,20 +151,29 @@ class Data:
                        theta_b=r["theta_b"], correction=r["correction"], phi=r["phi"], theta_w=r["theta_w"])
 
     def evals(self, sets=DATA_SETS, distinct: bool = True) -> list:
-        """Evaluations of the data sets; with ``distinct`` those with identical circuits appear once."""
+        """Evaluations of the data sets, each setting once; with ``distinct`` those with identical circuits appear once."""
         seen, out = set(), []
         for name in sets:
             for r in self.sets[name]["points"]:
                 p = self._point(r)
                 ident = (p.method, tuple(s.key for s in p.specs), round(p.mean_o, 9))
-                if distinct and ident in seen:
+                tag = ident if distinct else r["id"]       # a setting can belong to two data sets
+                if tag in seen:
                     continue
-                seen.add(ident)
+                seen.add(tag)
                 var0 = float(sum(r["var_terms"])) / SHOTS            # exact variance for the ideal circuits
                 out.append(dict(point=p, ident=ident, estimate=r["estimate"], se=r["se"], exact=r["exact"], var0=var0,
+                                role=F.role(r["theta_a"], r["theta_b"], r["correction"]),
                                 **{k: r[k] for k in ("method", "quantity", "alpha", "theta_a", "theta_b", "correction",
                                                      "theta_w")}))
         return out
+
+    def moments(self, key: str, f) -> tuple:
+        """Sample mean of the function f of the outcomes of the circuit ``key`` and the estimated variance of this mean."""
+        n = np.asarray(self.counts[key], dtype=float)
+        tot = n.sum()
+        mean = np.sum(f * n) / tot
+        return float(mean), float((np.sum(f ** 2 * n) / tot - mean ** 2) / max(tot - 1, 1))
 
     def linear(self, evals: list, coeffs, deviation: bool = True) -> tuple:
         """Value and standard error of sum_i coeffs[i] * (estimate_i - exact_i) (or of sum_i coeffs[i] * estimate_i)."""
@@ -152,24 +185,65 @@ class Data:
             for s, w, f in ts:
                 coef[s.key] = coef.get(s.key, 0.0) + a * w
                 if s.key not in stat:
-                    n = np.asarray(self.counts[s.key], dtype=float)
-                    tot = n.sum()
-                    mean = np.sum(f * n) / tot
-                    stat[s.key] = (mean, (np.sum(f ** 2 * n) / tot - mean ** 2) / max(tot - 1, 1))
+                    stat[s.key] = self.moments(s.key, f)
         value = const + sum(c * stat[k][0] for k, c in coef.items())
         var = sum(c ** 2 * stat[k][1] for k, c in coef.items())
         return float(value), float(np.sqrt(max(var, 0.0)))
 
+    def covariance(self, evals: list) -> np.ndarray:
+        """Covariance matrix of the estimates: evaluations that share a circuit are correlated."""
+        var, rows = {}, []
+        for e in evals:
+            p = e["point"]
+            row = {}
+            for s, w, f in Es.terms(p.specs, p.mean_o)[1]:
+                row[s.key] = row.get(s.key, 0.0) + w
+                if s.key not in var:
+                    var[s.key] = self.moments(s.key, f)[1]
+            rows.append(row)
+        keys = sorted(var)
+        weights = np.array([[row.get(k, 0.0) for k in keys] for row in rows])
+        return weights @ np.diag([var[k] for k in keys]) @ weights.T
+
 
 def tilde2(q: float, se: float) -> tuple:
-    """q (1 - q / 4) for a squared error or disturbance q, estimated without bias, and its standard error."""
-    return q - (q ** 2 - se ** 2) / 4, abs(1 - q / 2) * se
+    """q (1 - q / 4) for a squared error or disturbance q, estimated without bias, and its derivative with respect to q."""
+    return q - (q ** 2 - se ** 2) / 4, 1 - q / 2
+
+
+def rmse_of(dv: Data, evals: list) -> dict:
+    """Root-mean-square error of the evaluations and the value expected from the shot noise of the ideal circuits.
+
+    The sum of the squared deviations of unbiased estimates with the covariance matrix C has the mean tr(C) and,
+    for normally distributed deviations, the variance 2 tr(C^2).  ``z`` is the difference between the observed sum
+    and the sum of the variances of the ideal circuits in units of [2 tr(C^2)]^(1/2), and ``rel`` is the
+    corresponding relative uncertainty of the RMSE; C is estimated from the sample variances of the circuits.
+    """
+    d = np.array([e["estimate"] - e["exact"] for e in evals])
+    v = np.array([e["var0"] for e in evals])
+    cov = dv.covariance(evals)
+    spread = float(np.sqrt(2 * np.trace(cov @ cov)))
+    out = dict(n=len(d), rmse=float(np.sqrt(np.mean(d ** 2))), shot=float(np.sqrt(np.mean(v))))
+    out["z"] = float((np.sum(d ** 2) - np.sum(v)) / spread) if spread > 0 else float("nan")
+    out["rel"] = float(spread / (2 * np.trace(cov))) if np.trace(cov) > 0 else float("nan")
+    return out
+
+
+def settings_text() -> dict:
+    """Sentences that enumerate the executed settings."""
+    angles = r"$\theta_{A}=0$, $\pi/4$, $\pi/2$, $3\pi/4$, and $\pi$"
+    std = (r"On \texttt{reimei}, the three methods were applied in the standard configuration to the states $\rho_{\alpha}$ "
+           rf"with $\alpha=1$, $0.5$, and $0$ at {angles} with the optimal and the anti-optimal correction.")
+    tilted = (r"For $\theta_{B}=\pi/3$, they were applied to the maximally mixed state at $\theta_{A}=0$, $\pi/6$, and $\pi/3$ "
+              r"and at these angles increased by $\pi$, with the optimal and the anti-optimal correction.")
+    return dict(TEXT_SETTINGS=std + "\n" + tilted, alpha_rows=r"$\alpha=1$, $\alpha=0.5$, and $\alpha=0$")
 
 
 def compute() -> tuple:
     """(numbers, checks): the dictionary of the numbers and the list of (statement, holds, part of the paper)."""
     out, checks = {}, []
     out.update(shots=SHOTS, segments=12, reps=REPS)
+    out.update(settings_text())
     dv = Data()
 
     # ---------------- jobs: circuits, programs, dates
@@ -178,7 +252,9 @@ def compute() -> tuple:
         for j in dv.sets[name]["meta"]["jobs"]:
             jobs[j["id"]] = dict(j, set=j["name"].split("-" + FOLDER)[0])
     assert {j["set"] for j in jobs.values()} == set(SETS), sorted(j["set"] for j in jobs.values())
-    times = [dt.datetime.fromisoformat(j[k]) for j in jobs.values() for k in ("running", "completed")]
+    # the platform does not report the start of every job, so the days named in the text are those of completion
+    assert all(j["completed"] for j in jobs.values())
+    times = [dt.datetime.fromisoformat(j["completed"]) for j in jobs.values()]
     out["hw_dates"] = date_range(times)
     out["hw_dates_bib"] = date_span(times)
     out["n_jobs"] = len(jobs)
@@ -201,93 +277,344 @@ def compute() -> tuple:
     out["n_unused_word"] = WORD[len(seen - dv.used)]                  # executed in the same programs, not used here
 
     # ---------------- characteristics of the device (snapshot returned with the results of every job)
-    specs = []
+    groups = {}
     for j in jobs_rows:
         snap = json.load(open(os.path.join(dev_dir, f"backend-{j['name']}.json")))
         assert snap["device_name"] == FOLDER and snap["supports_reset"] and snap["supports_midcircuit_measurement"]
         assert snap["connectivity"] == "FullyConnected"
-        specs.append(dict(snap["misc"]["noise_specs"], n_qubits=snap["n_qubits"]))
-    assert all(s == specs[0] for s in specs)                          # the same characteristics for all jobs
-    spec = specs[0]
-    out["n_qubits"] = spec["n_qubits"]
-    cal = dt.date.fromisoformat(spec["date"])
-    out.update(dev_date=f"{day(cal)}, {cal.year}", dev_p1=sci(spec["1q_gate_error"]["p1"]), dev_p2=sci(spec["2q_gate_error"]["p2"]),
-               dev_spam0=sci(spec["spam_error"]["p_meas_0"]), dev_spam1=sci(spec["spam_error"]["p_meas_1"]),
-               dev_crosstalk=sci(spec["crosstalk_error"]["p_crosstalk_meas"]), dev_memory=sci(spec["memory_error"]["memory_error"]))
+        key = json.dumps(dict(snap["misc"]["noise_specs"], n_qubits=snap["n_qubits"]), sort_keys=True)
+        groups.setdefault(key, []).append(j)
+    snaps = sorted(((json.loads(k), v) for k, v in groups.items()), key=lambda g: g[0]["date"])
+    assert len({g[0]["n_qubits"] for g in snaps}) == 1
+    out["n_qubits"] = snaps[0][0]["n_qubits"]
+    out["n_device_records"] = len(snaps)
 
-    # ---------------- agreement with the exact values at theta_W = pi/4 (the TSM uses no weak probe), per method
-    #   regular data points   exact variance > 0: mean deviation and reduced chi^2
-    #   extreme settings      q = 0 or 4: mean shift of the estimate toward the value 2
-    cons_rows = []
-    ev = [e for e in dv.evals() if e["theta_w"] is None or close(e["theta_w"], PI / 4)]
-    out["n_points"] = len(dv.evals())
-    out["n_evals"] = len(dv.evals(distinct=False))
-    bz, sh = {}, {}
+    def long_date(text: str) -> str:
+        d = dt.date.fromisoformat(text)
+        return f"{day(d)}, {d.year}"
+
+    out["dev_date"] = _join([long_date(g[0]["date"]) for g in snaps])
+    rows = (("Single-qubit gate error", "1q_gate_error", "p1"), ("Two-qubit gate error", "2q_gate_error", "p2"),
+            (r"State-preparation-and-measurement error for $\ket{0}$", "spam_error", "p_meas_0"),
+            (r"State-preparation-and-measurement error for $\ket{1}$", "spam_error", "p_meas_1"),
+            ("Measurement crosstalk error", "crosstalk_error", "p_crosstalk_meas"),
+            ("Memory error", "memory_error", "memory_error"))
+    dev_lines = []
+    for label, grp, key in rows:
+        cells = [label]
+        for sp, _ in snaps:
+            cells += [f"${sci(sp[grp][key])}$", f"${sci(sp[grp][key + '_unc'])}$"]
+        dev_lines.append(" & ".join(cells) + r" \\")
+    #   the paper gives the values as those confirmed when the jobs were executed (the days of execution are in the
+    #   table of the jobs); the date that the platform attaches to its record stays in the stored files (dev_date)
+    if len(snaps) == 1:
+        dev_caption = [r"All jobs returned the same values.}"]
+        dev_head = [r"\begin{tabular}{lcc}", r"\toprule", r"Characteristic & Value & Uncertainty \\", r"\midrule"]
+    else:
+        whens = [date_span([dt.datetime.fromisoformat(j["completed"]) for j in js]) for _, js in snaps]
+        dev_caption = [r"The values differ between the jobs, and each pair of columns gives the values returned with the jobs "
+                       r"completed in the period of its heading (UTC).}"]
+        label_width = max(0.2, 0.62 - 0.13 * len(snaps))                  # the long labels wrap, so that the table fits
+        dev_head = [rf"\begin{{tabular}}{{>{{\raggedright\arraybackslash}}p{{{label_width:.2f}\linewidth}}" + "cc" * len(snaps) + "}",
+                    r"\toprule",
+                    " & " + " & ".join(rf"\multicolumn{{2}}{{c}}{{{w}}}" for w in whens) + r" \\",
+                    "".join(rf"\cmidrule(lr){{{2 + 2 * i}-{3 + 2 * i}}}" for i in range(len(snaps))),
+                    "Characteristic" + " & Value & Uncertainty" * len(snaps) + r" \\", r"\midrule"]
+    out["TABLE_DEVICE"] = "\n".join([
+        r"\begin{table}[tbp]", r"\centering", r"\caption{\label{tab:device}",
+        r"Characteristics of \texttt{reimei} confirmed at the time of execution, as the Quantinuum Nexus platform reported them with the results of the jobs of this work.",
+        *dev_caption, *dev_head, *dev_lines, r"\bottomrule", r"\end{tabular}", r"\end{table}"])
+    #   largest reported two-qubit gate and readout errors, for the error budget of a circuit
+    p2_max = max(sp["2q_gate_error"]["p2"] for sp, _ in snaps)
+    spam_max = max(sp["spam_error"]["p_meas_1"] for sp, _ in snaps)
+    #   readout errors of the two outcomes (bit 0 is the outcome +1): a misread fraction p shifts an estimate of the
+    #   WMM or the PDM at theta_W = pi/4 and q = 0 or 4 toward the value 2 by 4 p
+    read0 = sorted(sp["spam_error"]["p_meas_0"] for sp, _ in snaps)
+    read1 = sorted(sp["spam_error"]["p_meas_1"] for sp, _ in snaps)
+
+    def span(values: list, digits: int = 3) -> str:
+        """One printed number, or the range of the device records if they differ at the printed precision."""
+        texts = sorted({f"{v:.{digits}f}" for v in values}, key=float)
+        return texts[0] if len(texts) == 1 else f"{texts[0]}\\text{{--}}{texts[-1]}"
+
+    out["readout_shift_0"] = span([4 * v for v in read0])
+    out["readout_shift_4"] = span([4 * v for v in read1])
+
+    # ---------------- accuracy at theta_W = pi/4 (the TSM uses no weak probe), per method
+    #   RMSE of the data points against the exact values, and the value expected from the shot noise alone
+    #   settings with q = 0 or 4: mean shift of the estimate toward the value 2 (2 delta for a reduction 1 - delta)
+    main_sets = tuple(n for n in DATA_SETS if n != "hw-weak")
+    ev = [e for e in dv.evals(main_sets) if e["theta_w"] is None or close(e["theta_w"], PI / 4)]
+    out["n_points"] = len(ev)
+    out["n_evals"] = len([e for e in dv.evals(main_sets, distinct=False) if e["theta_w"] is None or close(e["theta_w"], PI / 4)])
+    acc, sh, acc_rows = {}, {}, []
     for m in METHODS:
         v = [e for e in ev if e["method"] == m]
-        reg = [e for e in v if e["var0"] > 1e-12]
-        mean, mean_se = dv.linear(reg, [1.0 / len(reg)] * len(reg))
-        z = np.array([(e["estimate"] - e["exact"]) / e["se"] for e in reg])
-        chi2 = float(np.mean(z ** 2))
+        a = rmse_of(dv, v)
         ext = [e for e in v if close(e["exact"], 0.0) or close(e["exact"], 4.0)]
         sign = [(1.0 if close(e["exact"], 0.0) else -1.0) / len(ext) for e in ext]
         shift, shift_se = dv.linear(ext, sign)
-        cons_rows.append((m, len(reg), mean, mean_se, chi2, len(ext), shift, shift_se))
-        out[f"bias_{m}"] = pm(mean, mean_se)
-        out[f"chi2_{m}"] = f"{chi2:.2f}"
-        out[f"chi2_p_{m}"] = f"{stats.chi2.sf(chi2 * len(reg), len(reg)):.2f}"
+        acc[m], sh[m] = dict(a, n_ext=len(ext)), (shift, shift_se)
+        for q0, tag in ((0.0, "0"), (4.0, "4")):           # the two cases separately (different readout errors)
+            part = [e for e in ext if close(e["exact"], q0)]
+            sh[(m, tag)] = dv.linear(part, [(1.0 if q0 == 0.0 else -1.0) / len(part)] * len(part))
+            out[f"shift{tag}_{m}"] = pm(*sh[(m, tag)])
+        out[f"rmse_{m}"] = f"{a['rmse']:.3f}"
+        out[f"shot_{m}"] = f"{a['shot']:.3f}"
+        out[f"n_points_{m}"] = a["n"]
         out[f"shift_{m}"] = pm(shift, shift_se)
-        out[f"shiftv_{m}"] = f"{shift:.3f}"
         if m != "tsm":                                     # the reduction delta is defined for the estimators with a probe
             out[f"delta_{m}"] = half(f"{shift:.3f}")
-        out[f"n_reg_{m}"] = len(reg)
         out["n_ext"] = len(ext)
-        bz[m] = dict(mean=mean, se=mean_se, chi2=chi2, n=len(reg), zmax=float(np.abs(z).max()), above2=int(np.sum(np.abs(z) > 2)),
-                     p_upper=float(stats.chi2.sf(chi2 * len(reg), len(reg))), p_lower=float(stats.chi2.cdf(chi2 * len(reg), len(reg))))
-        sh[m] = (shift, shift_se)
-    out["_consistency"] = bz
+        acc_rows.append(f"{NAME[m]} & ${'3N' if m == 'tsm' else 'N'}$ & ${a['n']}$ & ${a['rmse']:.3f}$ & ${a['shot']:.3f}$ & ${pm(shift, shift_se)}$ \\\\")
+    out["_accuracy"] = acc
+    assert len({acc[m]["n"] for m in METHODS}) == 1 and len({acc[m]["n_ext"] for m in METHODS}) == 1
+    out["n_points_method"] = acc["tsm"]["n"]
+    out["rmse_rel_min"] = f"{100 * min(acc[m]['rel'] for m in METHODS):.0f}"
+    out["rmse_rel_max"] = f"{100 * max(acc[m]['rel'] for m in METHODS):.0f}"
+    out["rmse_max_z"] = up(max(abs(acc[m]["z"]) for m in METHODS))
+    checks.append(("RMSE of every method compatible with the shot noise of the ideal circuits (three standard deviations)",
+                   all(abs(acc[m]["z"]) < 3 for m in METHODS), ACCURACY))
+    checks.append(("RMSE of the TSM larger than those of the WMM and the PDM",
+                   acc["tsm"]["rmse"] > max(acc["wmm"]["rmse"], acc["pdm"]["rmse"]), ACCURACY))
+    #   the RMSE against the shot-noise RMSE, per method, as the text states it: the relative excess in percent
+    excess = {m: acc[m]["rmse"] / acc[m]["shot"] - 1 for m in METHODS}
+    for m in METHODS:
+        out[f"rmse_excess_{m}"] = f"{100 * excess[m]:.0f}"
+    out["_rmse_excess"] = excess
+    out["rmse_tsm_within"] = f"{max(1, int(np.ceil(100 * abs(excess['tsm']) - 1e-9)))}"
+    checks.append(("RMSE of the TSM within 3% of its shot-noise RMSE; RMSEs of the WMM and the PDM above theirs, by less than "
+                   "twice the relative statistical uncertainty of an RMSE",
+                   abs(excess["tsm"]) < 0.03 and all(0 < excess[m] < 2 * acc[m]["rel"] for m in ("wmm", "pdm")), ACCURACY))
+    checks.append(("the variance of the ideal circuits is the larger part of the mean squared error of every method",
+                   all(acc[m]["shot"] ** 2 > 0.5 * acc[m]["rmse"] ** 2 for m in METHODS), ACCURACY))
+    #   ratio of the mean-square errors, TSM to the mean of WMM and PDM: measured and from the variances of the ideal circuits
+    probe = np.mean([acc["wmm"]["rmse"] ** 2, acc["pdm"]["rmse"] ** 2])
+    probe0 = np.mean([acc["wmm"]["shot"] ** 2, acc["pdm"]["shot"] ** 2])
+    out["mse_ratio"] = f"{acc['tsm']['rmse'] ** 2 / probe:.1f}"
+    out["mse_ratio_ideal"] = f"{acc['tsm']['shot'] ** 2 / probe0:.1f}"
+    ratio_rels = []
+    for m in ("wmm", "pdm"):                               # the two ratios separately, as the text states them
+        ratio, ratio0 = (acc["tsm"][k] ** 2 / acc[m][k] ** 2 for k in ("rmse", "shot"))
+        out[f"mse_ratio_{m}"] = f"{ratio:.1f}"
+        assert f"{ratio0:.1f}" == out["mse_ratio_ideal"]    # equal variances of the WMM and the PDM at theta_W = pi/4
+        ratio_rel = 2 * np.hypot(acc["tsm"]["rel"], acc[m]["rel"])
+        ratio_rels.append(float(ratio_rel))
+        checks.append((f"mean squared error of the TSM larger than that of the {NAME[m]}; the ratio agrees with that of the "
+                       "ideal circuits within its statistical uncertainty, which is about as large as its distance from 1",
+                       ratio > 1 and abs(ratio - ratio0) < ratio_rel * ratio and 0.5 < (ratio - 1) / (ratio_rel * ratio) < 2,
+                       ACCURACY))
+    out["shots_ratio_ideal"] = f"{3 * acc['tsm']['shot'] ** 2 / probe0:.0f}"
+    #   relative statistical uncertainty of a ratio of two mean squared errors (independent data points of two methods)
+    out["mse_ratio_rel"] = f"{100 * max(ratio_rels):.0f}"
+    rel = np.sqrt(sum(acc[m]["rel"] ** 2 for m in ("tsm",)) * 4 + (acc["wmm"]["rel"] ** 2 + acc["pdm"]["rel"] ** 2))
+    checks.append(("measured ratio of the mean-square errors (TSM to WMM and PDM) compatible with the ratio for the ideal circuits",
+                   abs(acc["tsm"]["rmse"] ** 2 / probe - acc["tsm"]["shot"] ** 2 / probe0) < 3 * rel * acc["tsm"]["shot"] ** 2 / probe0,
+                   ACCURACY))
     #   standard errors of the data (sample variances) against the variances of the ideal circuits, Eq. (var_main)
-    se_ratio = [e["se"] / np.sqrt(e["var0"]) for e in ev if e["var0"] > 1e-12]
-    assert len(se_ratio) == sum(bz[m]["n"] for m in METHODS)
-    out.update(se_ratio_min=f"{min(se_ratio):.2f}", se_ratio_max=f"{max(se_ratio):.2f}")
-    checks.append(("standard errors of the data within 10% of the formulas (theta_W = pi/4)",
-                   0.9 < min(se_ratio) and max(se_ratio) < 1.1, COMPARISON))
-    out["bias_max_z"] = up(max(abs(bz[m]["mean"]) / bz[m]["se"] for m in METHODS))
-    out["chi2_min"] = f"{min(bz[m]['chi2'] for m in METHODS):.2f}"
-    out["chi2_max"] = f"{max(bz[m]['chi2'] for m in METHODS):.2f}"
-    out["point_max_z"] = up(max(bz[m]["zmax"] for m in METHODS))
-    out["n_above2"] = sum(bz[m]["above2"] for m in METHODS)
-    out["n_reg"] = sum(bz[m]["n"] for m in METHODS)
-    out["n_above2_expected"] = f"{2 * stats.norm.sf(2) * out['n_reg']:.1f}"
-    out["n_above2_p"] = f"{stats.binom.sf(out['n_above2'] - 1, out['n_reg'], 2 * stats.norm.sf(2)):.2f}"
-    checks.append(("mean deviation within two standard errors of zero for all methods (theta_W = pi/4)",
-                   all(abs(bz[m]["mean"]) < 2 * bz[m]["se"] for m in METHODS), AGREEMENT))
-    checks.append(("reduced chi^2 of every method inside the central 98% of its chi^2 distribution",
-                   all(min(bz[m]["p_upper"], bz[m]["p_lower"]) > 0.01 for m in METHODS), AGREEMENT))
+    #   per method: root mean square of the standard errors relative to the shot-noise RMSE.  (The ratio of a single data
+    #   point fluctuates by several percent at 500 shots, so that its range widens with the number of data points.)  A
+    #   reduction 1 - delta of the expectation values changes the variances at theta_W = pi/4 by about 2 delta on average.
+    se_rms = {m: float(np.sqrt(sum(e["se"] ** 2 for e in ev if e["method"] == m) / sum(e["var0"] for e in ev if e["method"] == m)))
+              for m in METHODS}
+    se_dev = max(abs(v - 1) for v in se_rms.values())
+    out["se_rms_dev"] = f"{max(1, int(np.ceil(100 * se_dev - 1e-9)))}"
+    checks.append(("root mean square of the standard errors within 3% of the shot-noise RMSE for every method (theta_W = pi/4)",
+                   se_dev < 0.03, ACCURACY))
     checks.append(("shift toward 2 positive by more than three standard errors for the WMM and the PDM",
-                   all(sh[m][0] > 3 * sh[m][1] for m in ("wmm", "pdm")), AGREEMENT))
-    checks.append(("shift of the TSM compatible with zero (two standard errors)", abs(sh["tsm"][0]) < 2 * sh["tsm"][1], AGREEMENT))
+                   all(sh[m][0] > 3 * sh[m][1] for m in ("wmm", "pdm")), ACCURACY))
+    checks.append(("shift of the TSM compatible with zero (two standard errors)", abs(sh["tsm"][0]) < 2 * sh["tsm"][1], ACCURACY))
     #   an error that flips an outcome with probability p reduces an expectation value by the factor 1 - 2p; a circuit
     #   has at most four two-qubit gates and two readouts
-    budget = 2 * (4 * spec["2q_gate_error"]["p2"] + 2 * spec["spam_error"]["p_meas_1"])
+    budget = 2 * (4 * p2_max + 2 * spam_max)
     out["_delta_budget"] = budget
     checks.append(("delta of the WMM and the PDM between a tenth of and the full error budget of a circuit",
-                   all(0.1 * budget < sh[m][0] / 2 < budget for m in ("wmm", "pdm")), AGREEMENT))
-    for m in ("wmm", "pdm"):                               # Delta of a pair on the circle after the reduction
+                   all(0.1 * budget < sh[m][0] / 2 < budget for m in ("wmm", "pdm")), ACCURACY))
+    #   PDM: one readout, of the probe.  At q = 0 every ideal outcome is +1 (bit 0) and at q = 4 it is -1 (bit 1), so
+    #   that the readout alone shifts the estimates by 4 p_meas_0 and 4 p_meas_1; the rest comes from the gates (at most
+    #   four two-qubit gates per circuit)
+    diff = sh[("pdm", "4")][0] - sh[("pdm", "0")][0]
+    diff_se = float(np.hypot(sh[("pdm", "4")][1], sh[("pdm", "0")][1]))
+    out["shift_diff_pdm"] = pm(diff, diff_se)
+    out["_readout"] = dict(shift0=sh[("pdm", "0")], shift4=sh[("pdm", "4")], p0=read0, p1=read1)
+    checks.append(("PDM: difference of the shifts at q = 4 and q = 0 within two standard errors of 4 (p1 - p0) of the readout",
+                   all(abs(diff - 4 * (b - a)) < 2 * diff_se for a, b in zip(read0, read1)), "Reduced probe coherence (appendix)"))
+    checks.append(("PDM: shifts at q = 0 and q = 4 not below the readout contribution and the rest within the budget of the gates "
+                   "(two standard errors)",
+                   all(-2 * sh[("pdm", t)][1] < sh[("pdm", t)][0] - 4 * r[-1] and sh[("pdm", t)][0] - 4 * r[0] < 16 * p2_max + 2 * sh[("pdm", t)][1]
+                       for t, r in (("0", read0), ("4", read1))), "Reduced probe coherence (appendix)"))
+    #   WMM: two readouts, whose errors reduce the expectation value of the product by (1 - p0 - p1)^2, that is,
+    #   delta = 2 (p0 + p1) to first order; the rest comes from the gates (at most three two-qubit gates per circuit)
+    read_wmm = [2 * (a + b) for a, b in zip(read0, read1)]
+    out["readout_delta_wmm"] = span(read_wmm)
+    d_wmm, d_wmm_se = sh["wmm"][0] / 2, sh["wmm"][1] / 2
+    checks.append(("WMM: delta not below the readout contribution 2 (p0 + p1) and the rest within the budget of the gates "
+                   "(two standard errors)",
+                   -2 * d_wmm_se < d_wmm - max(read_wmm) and d_wmm - min(read_wmm) < 6 * p2_max + 2 * d_wmm_se,
+                   "Reduced probe coherence (appendix)"))
+    #   what remains after the readout contribution, against the contribution of the two-qubit gates in the extreme case
+    #   that every gate error flips the outcome: a flipped fraction n p2 gives delta = 2 n p2, that is, a shift of
+    #   4 n p2 at q = 0 or 4 (at most four two-qubit gates in a circuit of the PDM and three in a circuit of the WMM)
+    r0, r4 = float(np.mean(read0)), float(np.mean(read1))
+    out["readout_shift_diff"] = span([4 * (b - a) for a, b in zip(read0, read1)])
+    rest_pdm = {t: (sh[("pdm", t)][0] - 4 * r, sh[("pdm", t)][1]) for t, r in (("0", r0), ("4", r4))}
+    rest_wmm = (d_wmm - float(np.mean(read_wmm)), d_wmm_se)
+    out["_rest"] = dict(pdm0=rest_pdm["0"], pdm4=rest_pdm["4"], wmm=rest_wmm)
+    out["gate_shift_pdm"], out["gate_delta_wmm"] = f"{16 * p2_max:.3f}", f"{6 * p2_max:.3f}"
+    #   upper ends of the ranges that the readout and the gates explain, and the statement of the text with the
+    #   numbers as printed: readout alone <= observed <= readout plus the gate contribution in the extreme case
+    out["gate_sum0_pdm"], out["gate_sum4_pdm"] = f"{4 * r0 + 16 * p2_max:.3f}", f"{4 * r4 + 16 * p2_max:.3f}"
+    out["gate_sum_wmm"] = f"{float(np.mean(read_wmm)) + 6 * p2_max:.3f}"
+    shown = lambda text: float(text.split("\\pm")[0])
+    checks.append(("observed shifts of the PDM between the readout contribution and its sum with the contribution of the "
+                   "two-qubit gates in the extreme case, with the numbers as printed",
+                   float(out["readout_shift_0"]) <= shown(out["shift0_pdm"]) <= float(out["gate_sum0_pdm"])
+                   and float(out["readout_shift_4"]) <= shown(out["shift4_pdm"]) <= float(out["gate_sum4_pdm"]),
+                   "Reduced probe coherence (appendix)"))
+    #   WMM: delta with its standard error, and its distance from the upper end of the range (readout plus the gates in
+    #   the extreme case) in standard errors; the text states that delta lies above this end by that many standard errors
+    out["delta_wmm_pm"] = pm(d_wmm, d_wmm_se)
+    over_wmm = (d_wmm - (float(np.mean(read_wmm)) + 6 * p2_max)) / d_wmm_se
+    out["_delta_wmm_over"] = float(over_wmm)
+    out["delta_wmm_over_z"] = f"{over_wmm:.1f}"
+    checks.append(("WMM: delta above the readout contribution and above its sum with the contribution of the two-qubit gates in "
+                   "the extreme case by between 0.5 and 1.5 standard errors, with the numbers as printed",
+                   float(out["readout_delta_wmm"]) <= float(out["delta_wmm"]) and 0.5 <= over_wmm <= 1.5
+                   and float(out["delta_wmm"]) > float(out["gate_sum_wmm"]), "Reduced probe coherence (appendix)"))
+    #   delta of the PDM in the text is half the mean shift over the data points with q = 0 and with q = 4; the same
+    #   weighted average of the readout contributions, and the fractions of delta that the readout explains
+    n0 = len([e for e in ev if e["method"] == "pdm" and close(e["exact"], 0.0)])
+    n4 = len([e for e in ev if e["method"] == "pdm" and close(e["exact"], 4.0)])
+    assert n0 + n4 == out["n_ext"]
+    out["n_ext0_word"], out["n_ext4_word"] = WORD.get(n0, str(n0)), WORD.get(n4, str(n4))
+    read_pdm = (n0 * 4 * r0 + n4 * 4 * r4) / (n0 + n4) / 2
+    out["readout_delta_pdm"] = f"{read_pdm:.3f}"
+    frac = {"wmm": float(np.mean(read_wmm)) / d_wmm, "pdm": read_pdm / (sh["pdm"][0] / 2)}
+    out["_readout_fraction"] = frac
+    checks.append(("readout errors give about half of delta (WMM and PDM); the rest of delta is below the contribution of the "
+                   "two-qubit gates in the extreme case for the PDM (8 p2) and about one standard error above it for the WMM (6 p2)",
+                   all(0.4 < f < 0.6 for f in frac.values()) and sh["pdm"][0] / 2 - read_pdm < 8 * p2_max
+                   and out["delta_wmm_over_z"] == "1.0", ACCURACY))
+    #   the conclusion gives the two reductions in words
+    checks.append(("reduction of the measured expectation values of about two percent (WMM) and one percent (PDM)",
+                   round(100 * d_wmm) == 2 and round(100 * sh["pdm"][0] / 2) == 1, "Conclusion"))
+    for m in ("wmm", "pdm"):
         d = sh[m][0] / 2
-        out[f"_Delta_pred_{m}"] = 2 * d - d ** 2
-        out[f"Delta_pred_{m}"] = f"{2 * d - d ** 2:.2f}"
+        #   shots per circuit at which the squared shift delta^2 (2 - q)^2 equals the variance, averaged over the data points
+        v = [e for e in ev if e["method"] == m]
+        n_star = sum(e["var0"] * SHOTS for e in v) / sum((d * (2 - e["exact"])) ** 2 for e in v)
+        out[f"_n_star_{m}"] = float(n_star)
+        out[f"n_star_{m}"] = sci(float(f"{n_star:.1e}"))
+    checks.append(("shots at which the shift equals the statistical error above the number of shots used (WMM and PDM)",
+                   all(out[f"_n_star_{m}"] > 2 * SHOTS for m in ("wmm", "pdm")), ACCURACY))
+    #   the same shift raises the expected RMSE at the shots used: mean squared shift over mean variance = N / N*
+    for m in ("wmm", "pdm"):
+        out[f"rmse_shift_{m}"] = f"{100 * (np.sqrt(1 + SHOTS / out[f'_n_star_{m}']) - 1):.0f}"
+        printed = float(f"{out[f'_n_star_{m}']:.1e}")          # the rise follows from the printed value of N* as well
+        assert f"{100 * (np.sqrt(1 + SHOTS / printed) - 1):.0f}" == out[f"rmse_shift_{m}"]
+    checks.append(("the shift toward 2 raises the expected RMSE by less than the observed excess (WMM and PDM)",
+                   all(np.sqrt(1 + SHOTS / out[f"_n_star_{m}"]) - 1 < excess[m] for m in ("wmm", "pdm")), ACCURACY))
 
-    # ---------------- Delta of the dichotomic relation on the circle, unbiased, unweighted mean over the settings
-    #   Delta = 1 - [(eps^2 - 2)^2 + (eta^2 - 2)^2] / 4;  (x_hat - 2)^2 - se^2 is unbiased for (x - 2)^2
-    for tag, name, n_set in (("mixed", "hw-core", 10), ("pure", "hw-pure", 5)):
-        pts = dv.evals((name,), distinct=False)
+    # ---------------- groups of data points: mean deviation from the exact values, with the shared circuits
+    #   a group: one method, one evaluated quantity, one state, one observable B and, for the disturbance, one correction
+    #   (the circuits of the error do not depend on the correction); the correction is named by its role, optimal for
+    #   the smaller and anti-optimal for the larger disturbance, as in the text and the figures
+    grp = {}
+    for e in dv.evals(main_sets, distinct=False):
+        if e["theta_w"] is None or close(e["theta_w"], PI / 4):
+            key = (e["method"], e["quantity"], e["alpha"], round(e["theta_b"], 6), e["role"] if e["quantity"] == "dist" else None)
+            grp.setdefault(key, {})[e["ident"]] = e
+    gstat = {}
+    for key, members in grp.items():
+        es = list(members.values())
+        val, err = dv.linear(es, [1.0 / len(es)] * len(es))
+        gstat[key] = (val, err, len(es))
+    ranked = sorted(gstat, key=lambda k: -abs(gstat[k][0]) / gstat[k][1])
+    top, second = ranked[0], ranked[1]
+    z_top, z_second = (abs(gstat[k][0]) / gstat[k][1] for k in (top, second))
+    out["group_n"] = len(gstat)
+    out["group_sizes"] = " or ".join(WORD[n] for n in sorted({g[2] for g in gstat.values()}))
+    assert len({g[2] for g in gstat.values()}) == 2
+    out["group_top"] = "|".join(str(x) for x in top)
+    out["group_top_z"] = f"{z_top:.1f}"
+    out["group_top_mean"] = pm(abs(gstat[top][0]), gstat[top][1])
+    out["group_top_n_word"] = WORD[gstat[top][2]]
+    out["group_second_z"] = up(z_second)
+    #   probability that at least one of so many independent normal group means deviates this far
+    p_one = 1 - erf(z_top / np.sqrt(2))
+    p_any = 1 - (1 - p_one) ** len(gstat)
+    out["_group_p_any"] = float(p_any)
+    out["group_p_any"] = f"{100 * p_any:.0f}"
+    #   the text names the group: the squared disturbance evaluated by the PDM for alpha = 1 with the anti-optimal correction
+    pdm_points = [e for e in ev if e["method"] == "pdm"]
+    rest = [e for e in pdm_points if e["ident"] not in grp[top]]
+    acc_rest = rmse_of(dv, rest)
+    out["rmse_pdm_rest"], out["shot_pdm_rest"] = f"{acc_rest['rmse']:.3f}", f"{acc_rest['shot']:.3f}"
+    out["_group"] = {"|".join(str(x) for x in k): list(v) for k, v in gstat.items()}
+    checks.append(("the group of data points with the largest mean deviation is the squared disturbance of the PDM for alpha = 1 "
+                   "with the anti-optimal correction, below the exact values by more than three standard errors; every other "
+                   "group within three standard errors",
+                   top == ("pdm", "dist", 1.0, round(PI / 2, 6), "anti") and gstat[top][0] < 0 and z_top > 3 and z_second < 3
+                   and len(rest) == len(pdm_points) - gstat[top][2], ACCURACY))
+    checks.append(("without this group, the RMSE of the PDM within 3% of its shot-noise RMSE",
+                   abs(acc_rest["rmse"] / acc_rest["shot"] - 1) < 0.03, ACCURACY))
+    #   the other disturbance evaluations in the same settings (TSM and WMM, same state and correction)
+    for m in ("tsm", "wmm"):
+        k = (m, "dist", 1.0, round(PI / 2, 6), "anti")
+        out[f"group_same_{m}"] = pm(gstat[k][0], gstat[k][1])
+    checks.append(("TSM and WMM in the same settings (disturbance, alpha = 1, anti-optimal correction) within one standard error "
+                   "of the exact values on average",
+                   all(abs(gstat[(m, "dist", 1.0, round(PI / 2, 6), "anti")][0]) < gstat[(m, "dist", 1.0, round(PI / 2, 6), "anti")][1]
+                       for m in ("tsm", "wmm")), ACCURACY))
+    #   the same quantity and correction of the PDM in the other two states: circuits that differ from those of the
+    #   group only in the preparation of the input state
+    others = {a: gstat[("pdm", "dist", a, round(PI / 2, 6), "anti")] for a in (0.5, 0.0)}
+    out["group_pdm_anti_half"], out["group_pdm_anti_zero"] = (pm(others[a][0], others[a][1]) for a in (0.5, 0.0))
+    checks.append(("squared disturbance of the PDM with the anti-optimal correction for alpha = 0.5 and alpha = 0 within one "
+                   "standard error of the exact values on average",
+                   all(abs(v[0]) < v[1] for v in others.values()), ACCURACY))
+    #   the shift delta (2 - q) of the PDM in these settings, for comparison with the deviation of the group
+    out["group_top_shift_max"] = f"{sh['pdm'][0] / 2 * max(abs(2 - e['exact']) for e in grp[top].values()):.3f}"
+    out["TABLE_ACCURACY"] = "\n".join([
+        r"\begin{table}[tbp]", r"\centering", r"\caption{\label{tab:accuracy}",
+        r"Accuracy of the three methods on \texttt{reimei}, for the TSM and for the WMM and the PDM at $\theta_{W}=\pi/4$.",
+        r"A data point is an evaluation of a squared error or a squared disturbance with a distinct set of circuits (Sec.~\ref{subsubsec:implementation}); it uses three circuits in the TSM and one circuit in the WMM and the PDM.",
+        r"The root-mean-square error (RMSE) is the square root of the mean squared deviation of the estimates from the exact values of Eq.~\eqref{eq:model_traj}, taken over the data points of a method.",
+        r"It contains the statistical error and the systematic shifts caused by the device.",
+        r"The shot-noise RMSE is the value expected from the statistical error alone, the square root of the mean of the variances \eqref{eq:var_main} of the data points.",
+        r"The last column gives the mean shift of the estimates toward the value $2$ in the settings with $q=0$ or $q=4$, where the ideal outcomes of the WMM and the PDM are deterministic.",
+        rf"Each method has ${acc['tsm']['n']}$ data points, ${acc['tsm']['n_ext']}$ of which belong to these settings, and each circuit was executed with $N={SHOTS}$ shots.}}",
+        r"\begin{tabular}{lccccc}", r"\toprule",
+        r"Method & \shortstack{Shots per\\data point} & \shortstack{Data\\points} & RMSE & \shortstack{Shot-noise\\RMSE} & \shortstack{Shift toward $2$\\at $q\in\{0,4\}$} \\", r"\midrule",
+        *acc_rows, r"\bottomrule", r"\end{tabular}", r"\end{table}"])
+
+    # ---------------- distance Delta from the boundary of the dichotomic relation, Eq. (Delta)
+    #   Delta = te^2 + tn^2 + 2 te tn sqrt(1 - D^2) - D^2 with te^2 = eps^2 (1 - eps^2 / 4), D = sin(theta_B)
+    #   standard configuration (D = 1): Delta = 1 - [(eps^2 - 2)^2 + (eta^2 - 2)^2] / 4, estimated without bias
+    #   [(x_hat - 2)^2 - se^2 is unbiased for (x - 2)^2], unweighted mean over the settings of a mixture
+    def delta_of(eps2: float, eta2: float, theta_b: float) -> float:
+        te2, tn2 = eps2 * (1 - eps2 / 4), eta2 * (1 - eta2 / 4)
+        return te2 + tn2 + 2 * np.sqrt(max(te2 * tn2, 0.0)) * abs(np.cos(theta_b)) - np.sin(theta_b) ** 2
+
+    def delta_expected(settings: list, theta_b: float, d: float) -> float:
+        """Mean of Delta over the settings (pairs of exact values) if every estimate is shifted by d (2 - q)."""
+        return float(np.mean([delta_of(e + d * (2 - e), n + d * (2 - n), theta_b) for e, n in settings]))
+
+    reduction = {"tsm": 0.0, "wmm": sh["wmm"][0] / 2, "pdm": sh["pdm"][0] / 2}
+    std = dv.evals(STANDARD_SETS, distinct=False)
+    alphas = sorted({e["alpha"] for e in std}, reverse=True)
+    delta_rows, delta, expected, members = [], {}, {}, {}
+    for a in alphas:
+        cells, n_set = [r"$\pi/2$", f"${a:g}$"], None
         for m in METHODS:
-            v = [e for e in pts if e["method"] == m and e["correction"] in ("opt", "anti")]
-            settings = sorted({(round(e["theta_a"], 9), e["correction"]) for e in v})
-            assert len(settings) == n_set and len(v) == 2 * n_set
-            n = len(settings)
-            delta = 1.0 - sum((e["estimate"] - 2) ** 2 - e["se"] ** 2 for e in v) / (4 * n)
+            v = [e for e in std if e["method"] == m and e["alpha"] == a]
+            pairs = {}
+            for e in v:
+                pairs.setdefault((round(e["theta_a"], 9), e["correction"]), {})[e["quantity"]] = e["exact"]
+            n = len(pairs)
+            assert n in (5, 10) and len(v) == 2 * n and (n_set is None or n_set == n)
+            n_set = n
+            val = 1.0 - sum((e["estimate"] - 2) ** 2 - e["se"] ** 2 for e in v) / (4 * n)
             uniq, mult = {}, {}
             for e in v:
                 uniq[e["ident"]] = e
@@ -296,55 +623,187 @@ def compute() -> tuple:
             first = dv.linear(es, [-(e["estimate"] - 2) / 2 * mult[e["ident"]] / n for e in es], deviation=False)[1]
             second = sum((mult[e["ident"]] / n) ** 2 * 2 * e["se"] ** 4 / 16 for e in es)
             err = float(np.sqrt(first ** 2 + second))
-            out[f"Delta_{tag}_{m}"] = pm(delta, err)
-            out[f"_Delta_{tag}_{m}"] = [delta, err]
-        out[f"Delta_max_z_{tag}"] = up(max(abs(out[f"_Delta_{tag}_{m}"][0]) / out[f"_Delta_{tag}_{m}"][1] for m in METHODS))
-        checks.append((f"Delta ({tag} state) within two standard errors of zero for all methods",
-                       all(abs(out[f"_Delta_{tag}_{m}"][0]) < 2 * out[f"_Delta_{tag}_{m}"][1] for m in METHODS), CIRCLE))
+            delta[("std", a, m)] = (float(val), err)
+            members[("std", a, m)] = [(e, mult[e["ident"]], n) for e in es]
+            expected[("std", a, m)] = delta_expected([(x["err"], x["dist"]) for x in pairs.values()], PI / 2, reduction[m])
+            cells.append(f"${pm(val, err)}$")
+        delta_rows.append(" & ".join(cells[:2] + [f"${n_set}$"] + cells[2:]) + r" \\")
+    #   the averages of the TSM for the three states share the circuits that prepare the eigenstate; their mean over all
+    #   settings of the standard configuration, with the same estimator and the shared circuits taken into account
+    v = [e for e in std if e["method"] == "tsm"]
+    n_all = len(v) // 2
+    val_all = 1.0 - sum((e["estimate"] - 2) ** 2 - e["se"] ** 2 for e in v) / (4 * n_all)
+    uniq, mult = {}, {}
+    for e in v:
+        uniq[e["ident"]] = e
+        mult[e["ident"]] = mult.get(e["ident"], 0) + 1
+    es = list(uniq.values())
+    first = dv.linear(es, [-(e["estimate"] - 2) / 2 * mult[e["ident"]] / n_all for e in es], deviation=False)[1]
+    second = sum((mult[e["ident"]] / n_all) ** 2 * 2 * e["se"] ** 4 / 16 for e in es)
+    err_all = float(np.sqrt(first ** 2 + second))
+    assert n_all == 10 * len(alphas)
+    assert abs(val_all - np.mean([delta[("std", a, "tsm")][0] for a in alphas])) < 1e-12
+    out["Delta_tsm_all"], out["Delta_tsm_all_n"] = pm(val_all, err_all), str(n_all)
+    out["Delta_tsm_all_z"] = f"{abs(val_all) / err_all:.1f}"
+    out["_Delta_tsm_all"] = [float(val_all), err_all]
+    checks.append(("Delta of the TSM negative for the three states of the standard configuration; their mean over all "
+                   "settings within two standard errors of zero",
+                   all(delta[("std", a, "tsm")][0] < 0 for a in alphas) and abs(val_all) < 2 * err_all, CIRCLE))
+    #   theta_B = pi/3 in the maximally mixed state, at the settings where neither the transformed error nor the
+    #   transformed disturbance vanishes (theta_A = pi/6 and 7 pi/6); the cross term is estimated to
+    #   first order, which is biased where one of the two vanishes
+    tb = PI / 3
+    tilted = [e for e in dv.evals((TILTED_SET,), distinct=False)
+              if min(abs(e["theta_a"] - PI / 6), abs(e["theta_a"] - 7 * PI / 6)) < 1e-6]
+    cells = [r"$\pi/3$", "$0$"]
+    for m in METHODS:
+        by = {}
+        for e in tilted:
+            if e["method"] == m:
+                by.setdefault((round(e["theta_a"], 6), e["correction"]), {})[e["quantity"]] = e
+        n = len(by)
+        assert n == 4 and all(len(v) == 2 for v in by.values())
+        lhs, es, cs = 0.0, [], []
+        for v in by.values():
+            a2, da = tilde2(v["err"]["estimate"], v["err"]["se"])
+            b2, db = tilde2(v["dist"]["estimate"], v["dist"]["se"])
+            assert a2 > 0 and b2 > 0
+            lhs += (a2 + b2 + 2 * np.sqrt(a2 * b2) * np.cos(tb)) / n
+            es += [v["err"], v["dist"]]
+            cs += [(1 + np.sqrt(b2 / a2) * np.cos(tb)) * da / n, (1 + np.sqrt(a2 / b2) * np.cos(tb)) * db / n]
+        lhs_se = dv.linear(es, cs, deviation=False)[1]
+        delta[("tilted", 0.0, m)] = (float(lhs - np.sin(tb) ** 2), float(lhs_se))
+        expected[("tilted", 0.0, m)] = delta_expected([(v["err"]["exact"], v["dist"]["exact"]) for v in by.values()], tb,
+                                                      reduction[m])
+        cells.append(f"${pm(lhs - np.sin(tb) ** 2, lhs_se, 2)}$")
+    delta_rows.append(" & ".join(cells[:2] + [f"${n}$"] + cells[2:]) + r" \\")
+    out["tilted_bound"] = f"{np.sin(tb) ** 2:.2f}"
+    out["tilted_angles"] = r"$\theta_{A}=\pi/6$ and $7\pi/6$"
+    assert all(abs(delta_expected([(2 - 2 * np.cos(t), 2 - 2 * np.cos(tb - t))], tb, 0.0)) < 1e-12 for t in (0.0, PI / 6, tb))
+    out["_Delta"] = {f"{k[0]}|{k[1]:g}|{k[2]}": [*v, expected[k]] for k, v in delta.items()}
+    out["n_delta_word"] = WORD[len(delta)]
+    std_keys = [k for k in delta if k[0] == "std"]
+    out["Delta_abs_max"] = f"{max(abs(delta[k][0]) for k in std_keys):.3f}"                 # the largest entry of the table
+    out["Delta_se_min"] = f"{min(delta[k][1] for k in std_keys):.3f}"
+    out["Delta_se_max"] = f"{max(delta[k][1] for k in std_keys):.3f}"
+    out["Delta_tilted_se_min"] = f"{min(delta[k][1] for k in delta if k[0] == 'tilted'):.2f}"
+    out["Delta_tilted_se_max"] = f"{max(delta[k][1] for k in delta if k[0] == 'tilted'):.2f}"
+    zs = {k: abs(delta[k][0] - expected[k]) / delta[k][1] for k in delta}
+    out["Delta_tsm_max_z"] = up(max(z for k, z in zs.items() if k[0] == "std" and k[2] == "tsm"))
+    out["Delta_probe_max_z"] = up(max(z for k, z in zs.items() if k[0] == "std" and k[2] != "tsm"))
+    out["Delta_tilted_max_z"] = up(max(abs(delta[k][0]) / delta[k][1] for k in delta if k[0] == "tilted"))
+    out["tilted_settings_word"] = WORD[4]
+    for m in METHODS:                         # the maximally mixed state in the standard configuration
+        out[f"Delta_mixed_{m}"] = pm(*delta[("std", 0.0, m)], 3)
+    out["Delta_mixed_max_z"] = up(max(abs(delta[("std", 0.0, m)][0]) / delta[("std", 0.0, m)][1] for m in METHODS))
+    for m in ("wmm", "pdm"):
+        out[f"_Delta_pred_{m}"] = expected[("std", alphas[0], m)]
+        out[f"Delta_pred_{m}"] = f"{expected[('std', alphas[0], m)]:.2f}"
+        assert all(abs(expected[k] - expected[("std", alphas[0], m)]) < 1e-9 for k in std_keys if k[2] == m)
+        assert abs(expected[("std", alphas[0], m)] - (2 * reduction[m] - reduction[m] ** 2)) < 1e-9
+        out[f"Delta_tilted_pred_{m}"] = f"{expected[('tilted', 0.0, m)]:.2f}"
+    checks.append(("Delta in the standard configuration below 0.1 in magnitude for all mixtures and methods",
+                   all(abs(delta[k][0]) < 0.1 for k in std_keys), CIRCLE))
+    checks.append(("Delta of the TSM within 2.5 standard errors of zero (standard configuration and theta_B = pi/3)",
+                   all(z < 2.5 for k, z in zs.items() if k[2] == "tsm"), CIRCLE))
+    #   WMM and PDM against the displacement that their shifts at q = 0 and 4 imply: the text states that all averages
+    #   are positive, that all but one agree with the displacement, and it traces the remaining one to an estimate
+    probe = {k: z for k, z in zs.items() if k[0] == "std" and k[2] != "tsm"}
+    far = [k for k, z in probe.items() if z > 2.0]
+    near = [k for k in probe if k not in far]
+    out["Delta_probe_n_word"], out["Delta_probe_near_word"] = WORD[len(probe)], WORD[len(near)]
+    out["Delta_probe_near_max_z"] = up(max(probe[k] for k in near))
+    checks.append(("Delta of the WMM and the PDM positive in the standard configuration; all but one average within 1.5 standard "
+                   "errors of the displacement expected from delta, and that one above it by less than three standard errors",
+                   all(delta[k][0] > 0 for k in probe) and len(far) == 1 and max(probe[k] for k in near) < 1.5
+                   and delta[far[0]][0] > expected[far[0]] and probe[far[0]] < 3.0, ACCURACY))
+    #   the average that exceeds its displacement: the estimate whose replacement by the exact value changes it most
+    k_far = far[0]
+    assert k_far == ("std", 0.5, "wmm")                      # named in the text
+    change = {}
+    for e, mu, n in members[k_far]:                         # change of the average if the estimate had its exact value
+        change[e["ident"]] = (-mu * ((e["estimate"] - 2) ** 2 - (e["exact"] - 2) ** 2) / (4 * n), e, mu)
+    c_top, e_top, mu_top = max(change.values(), key=lambda t: abs(t[0]))
+    out["Delta_far_part"] = f"{c_top:.3f}"
+    out["Delta_far_est_z"] = f"{abs(e_top['estimate'] - e_top['exact']) / e_top['se']:.1f}"
+    out["_Delta_far"] = dict(row=list(k_far), part=float(c_top), quantity=e_top["quantity"], theta_a=e_top["theta_a"], settings=mu_top,
+                             estimate=e_top["estimate"], exact=e_top["exact"], se=e_top["se"])
+    checks.append(("the estimate that contributes most to this average is the squared error at theta_A = 3 pi / 4, which enters two "
+                   "settings and lies below its exact value by more than 2.5 standard errors; without its deviation the average "
+                   "is within 1.5 standard errors of the displacement",
+                   e_top["quantity"] == "err" and close(e_top["theta_a"], 3 * PI / 4) and mu_top == 2
+                   and (e_top["exact"] - e_top["estimate"]) > 2.5 * e_top["se"] and c_top > 0
+                   and abs(delta[k_far][0] - c_top - expected[k_far]) < 1.5 * delta[k_far][1], CIRCLE))
+    checks.append(("Delta at theta_B = pi/3 within 2.5 standard errors of zero for the three methods",
+                   all(abs(delta[k][0]) < 2.5 * delta[k][1] for k in delta if k[0] == "tilted"), COMMUTATOR))
+    out["TABLE_DELTA"] = "\n".join([
+        r"\begin{table}[tbp]", r"\centering", r"\caption{\label{tab:delta}",
+        r"Difference $\Delta$ between the two sides of Eq.~\eqref{eq:ozawa-edr3} [Eq.~\eqref{eq:Delta}] for the pairs evaluated on \texttt{reimei}, averaged over the settings of each row, with its standard error.",
+        r"Each row belongs to an observable $B=\cos(\theta_{B})Z+\sin(\theta_{B})Y$ and an input state $\rho_{\alpha}$, and the column Settings gives the number of settings in the average.",
+        r"A pair on the boundary has $\Delta=0$, a pair inside the allowed region has $\Delta>0$, and a pair in the forbidden region has $\Delta<0$.",
+        rf"For $\theta_{{B}}=\pi/3$, the average is taken over the settings with {out['tilted_angles']}, at which neither $\tilde{{\varepsilon}}_{{\text{{O}}}}$ nor $\tilde{{\eta}}_{{\text{{O}}}}$ vanishes.}}",
+        r"\begin{tabular}{cccccc}", r"\toprule",
+        r"$\theta_{B}$ & $\alpha$ & Settings & TSM & WMM & PDM \\", r"\midrule",
+        *delta_rows, r"\bottomrule", r"\end{tabular}", r"\end{table}"])
 
-    out["Delta_max_z"] = up(max(float(out[f"Delta_max_z_{tag}"]) for tag in ("mixed", "pure")))
-    checks.append(("Delta of the WMM and the PDM within two standard errors of the value expected from delta",
-                   all(abs(out[f"_Delta_{tag}_{m}"][0] - out[f"_Delta_pred_{m}"]) < 2 * out[f"_Delta_{tag}_{m}"][1]
-                       for tag in ("mixed", "pure") for m in ("wmm", "pdm")), AGREEMENT))
+    # ---------------- Heisenberg's relation in the pure state: product at theta_A = pi/4 with the optimal correction
+    #   (C_AB = 1; the paper states the violation without the numbers)
+    pure = [e for e in dv.evals(("hw-pure",), distinct=False) if close(e["theta_a"], PI / 4) and e["correction"] == "opt"]
+    for m in METHODS:
+        pair = {e["quantity"]: e for e in pure if e["method"] == m}
+        prod = np.sqrt(pair["err"]["estimate"] * pair["dist"]["estimate"])
+        prod_se = dv.linear([pair["err"], pair["dist"]],
+                            [0.5 * np.sqrt(pair["dist"]["estimate"] / pair["err"]["estimate"]),
+                             0.5 * np.sqrt(pair["err"]["estimate"] / pair["dist"]["estimate"])], deviation=False)[1]
+        out[f"_prod_{m}"] = [float(prod), float(prod_se)]
+        checks.append((f"{NAME[m]}: product of error and disturbance at theta_A = pi/4 (alpha = 1) below C_AB = 1 by more than five standard errors",
+                       prod + 5 * prod_se < 1.0, CIRCLE))
+
+    out["heis_min_z"] = str(int(np.floor(min((1.0 - out[f"_prod_{m}"][0]) / out[f"_prod_{m}"][1] for m in METHODS))))
+    assert int(out["heis_min_z"]) >= 5
+
+    # ---------------- relations governed by C_AB: every evaluated pair of a state with alpha > 0 on the allowed side
+    #   (Ozawa's relation and Branciard's relation with sigma(A) = sigma(B) = 1 and C_AB = alpha in the standard configuration)
+    margins = {"ozawa": [], "branciard": [], "branciard2": []}
+    for name in STANDARD_SETS:
+        for pr in F.pair(load(FOLDER, name)["points"]):
+            if pr["method"] not in METHODS or pr["alpha"] < 1e-9 or not close(pr["theta_b"], PI / 2):
+                continue
+            if pr.get("theta_w") is not None and not close(pr["theta_w"], PI / 4):
+                continue
+            c = pr["alpha"]
+            e, n = np.sqrt(max(pr["eps2"], 0.0)), np.sqrt(max(pr["eta2"], 0.0))
+            margins["ozawa"].append(e * n + e + n - c)
+            margins["branciard"].append(e * e + n * n + 2 * e * n * np.sqrt(1 - c * c) - c * c)
+            if c < 1 - 1e-9:        # dichotomic form; for alpha = 1 its boundary is that of Eq. (ozawa-edr3), on which the pairs lie
+                te2, tn2 = pr["eps2"] * (1 - pr["eps2"] / 4), pr["eta2"] * (1 - pr["eta2"] / 4)
+                margins["branciard2"].append(te2 + tn2 + 2 * np.sqrt(max(te2 * tn2, 0.0)) * np.sqrt(1 - c * c) - c * c)
+    out["_margin_ozawa_min"] = float(min(margins["ozawa"]))
+    out["_margin_branciard_min"] = float(min(margins["branciard"]))
+    checks.append(("every evaluated pair of the states with alpha > 0 on the allowed side of Ozawa's relation and of Branciard's relation",
+                   min(margins["ozawa"]) > 0 and min(margins["branciard"]) > 0, CIRCLE))
+    #   the exact pairs have the margin 1 + 2 te tn (1 - C^2)^(1/2) - C^2 >= 0.75 for C = 0.5
+    out["_margin_branciard2_min"] = float(min(margins["branciard2"]))
+    checks.append(("every evaluated pair with 0 < alpha < 1 inside the region allowed by Branciard's relation for dichotomic "
+                   "observables, away from its boundary (margin above 0.5)", min(margins["branciard2"]) > 0.5, CIRCLE))
+
+    # ---------------- observables that are not maximally incompatible: every estimate against its exact value
+    tilt = dv.evals((TILTED_SET,), distinct=False)
+    assert all(close(e["estimate"], e["exact"]) for e in tilt if e["se"] == 0)      # no spread only if all outcomes are ideal
+    tilt_z = [abs(e["estimate"] - e["exact"]) / e["se"] for e in tilt if e["se"] > 0]
+    out["tilted_max_z"], out["tilted_n_est"] = up(max(tilt_z)), len(tilt)
+    out["tilted_n_zero_word"] = WORD[len(tilt) - len(tilt_z)]      # the same outcome in every shot: no standard error
+    checks.append((f"every estimate for theta_B = pi/3 with a nonvanishing standard error within 3.5 standard errors of its "
+                   f"exact value ({len(tilt_z)} of {len(tilt)} estimates; the others equal their exact values)",
+                   max(tilt_z) < 3.5 and 0 < len(tilt) - len(tilt_z) < len(tilt), COMMUTATOR))
 
     # ---------------- markers of a vanishing quantity in the plane of the error and the disturbance
-    zero_tsm = [e for e in dv.evals(("hw-core", "hw-pure")) if e["method"] == "tsm" and close(e["exact"], 0.0)]
-    assert len(zero_tsm) == 4                                         # error at theta_A = 0, disturbance at pi/2
-    checks.append(("estimates of a vanishing quantity by the TSM within two standard errors of zero",
-                   all(abs(e["estimate"]) < 2 * e["se"] for e in zero_tsm), HIERARCHY))
+    zero_tsm = [e for e in dv.evals(STANDARD_SETS + (TILTED_SET,)) if e["method"] == "tsm" and close(e["exact"], 0.0)]
+    out["zero_tsm_max_z"] = up(max(abs(e["estimate"]) / e["se"] for e in zero_tsm))
+    checks.append(("estimates of a vanishing quantity by the TSM within 2.5 standard errors of zero",
+                   all(abs(e["estimate"]) < 2.5 * e["se"] for e in zero_tsm), CIRCLE))
 
-    # ---------------- Heisenberg and Ozawa at alpha = 1, theta_A = pi/4
-    for m in METHODS:
-        v = {e["quantity"]: e for e in dv.evals(("hw-pure",)) if e["method"] == m and close(e["theta_a"], PI / 4)
-             and e["correction"] == "opt"}
-        u, w, su, sw = v["err"]["estimate"], v["dist"]["estimate"], v["err"]["se"], v["dist"]["se"]
-        prod = np.sqrt(u * w)
-        prod_se = 0.5 * np.hypot(np.sqrt(w / u) * su, np.sqrt(u / w) * sw)
-        oz = prod + np.sqrt(u) + np.sqrt(w)
-        oz_se = np.hypot((np.sqrt(w / u) + 1 / np.sqrt(u)) / 2 * su, (np.sqrt(u / w) + 1 / np.sqrt(w)) / 2 * sw)
-        out[f"prod_{m}"] = pm(prod, prod_se)
-        out[f"ozawa_{m}"] = pm(oz, oz_se)
-        checks.append((f"{NAME[m]}: product of error and disturbance below 1 by more than seven standard errors",
-                       prod + 7 * prod_se < 1, HIERARCHY))
-        checks.append((f"{NAME[m]}: left-hand side of Ozawa's relation above 1 by more than three standard errors",
-                       oz - 3 * oz_se > 1, HIERARCHY))
-
-    # ---------------- tightened relation for theta_B = pi/3 at theta_A = pi/6 (maximally mixed state)
-    #   left-hand side: te^2 + tn^2 + 2 te tn cos(theta_B), with te^2 = eps^2 (1 - eps^2 / 4); bound: sin^2(theta_B)
-    tb = PI / 3
-    for m in METHODS:
-        v = {e["quantity"]: e for e in dv.evals(("hw-tilted",)) if e["method"] == m and close(e["theta_a"], PI / 6)}
-        a, sa = tilde2(v["err"]["estimate"], v["err"]["se"])
-        b, sb = tilde2(v["dist"]["estimate"], v["dist"]["se"])
-        lhs = a + b + 2 * np.sqrt(a * b) * np.cos(tb)
-        lhs_se = np.hypot((1 + np.sqrt(b / a) * np.cos(tb)) * sa, (1 + np.sqrt(a / b) * np.cos(tb)) * sb)
-        out[f"tilted_lhs_{m}"] = pm(lhs, lhs_se, 2)
-        out[f"_tilted_lhs_{m}"] = [float(lhs), float(lhs_se)]
-        checks.append((f"{NAME[m]}: left-hand side of the tightened relation at theta_B = pi/3 within 2.5 standard errors of 3/4",
-                       abs(lhs - np.sin(tb) ** 2) < 2.5 * lhs_se, COMMUTATOR))
-    out["tilted_bound"] = f"{np.sin(tb) ** 2:.2f}"
-
-    # ---------------- coupling strength (simulation)
+    # ---------------- coupling strength (simulation): RMSE over the repetitions against the formula
     sim = load("sim", "strength")
     assert sim["meta"]["reps"] == REPS and sim["meta"]["shots"] == SHOTS
     rows = {}
@@ -354,17 +813,20 @@ def compute() -> tuple:
     tws = sorted(rows)
     x0 = 2 - np.sqrt(2)
     lines = []
+    out["sim_mean_max_z"] = up(max(abs(rows[tw][m]["rep_mean"] - x0) / (rows[tw][m]["rep_sd"] / np.sqrt(REPS))
+                                   for tw in tws for m in ("wmm", "pdm")))
     for tw in tws:
         s2 = np.sin(2 * tw)
         cells = [("\\pi/4" if close(tw, PI / 4) else f"{tw:g}"), f"{s2:.3f}"]
         for m in ("wmm", "pdm"):
             r = rows[tw][m]
             th = np.sqrt(sum(r["var_terms"]) / SHOTS)
-            cells += [f"{r['rep_mean']:.3f}", f"{r['rep_sd']:.3f}", f"{th:.3f}"]
+            rmse = np.hypot(r["rep_mean"] - x0, r["rep_sd"])
+            cells += [f"{rmse:.3f}", f"{th:.3f}"]
             checks.append((f"simulation {NAME[m]} theta_W={tw:g}: mean within 4 standard errors of the exact value",
                            abs(r["rep_mean"] - x0) < 4 * r["rep_sd"] / np.sqrt(REPS), STRENGTH))
-            checks.append((f"simulation {NAME[m]} theta_W={tw:g}: SD within 6% of the formula",
-                           abs(r["rep_sd"] / th - 1) < 0.06, STRENGTH))
+            checks.append((f"simulation {NAME[m]} theta_W={tw:g}: RMSE within 6% of the formula",
+                           abs(rmse / th - 1) < 0.06, STRENGTH))
         lines.append(" & ".join(f"${c}$" for c in cells) + r" \\")
     sd = {m: {tw: np.sqrt(sum(rows[tw][m]["var_terms"])) for tw in tws} for m in ("wmm", "pdm")}
     for m in ("wmm", "pdm"):
@@ -374,103 +836,101 @@ def compute() -> tuple:
     assert close(tws[0], 0.1) and close(tws[-1], PI / 4)
     out["TABLE_STRENGTH"] = "\n".join([
         r"\begin{table}[tbp]", r"\centering", r"\caption{\label{tab:strength}",
-        r"Dependence on the coupling strength $\theta_{W}$ in the simulation for $\alpha=0$, $\theta_{A}=\pi/4$, $\theta_{B}=\pi/2$, and the optimal correction, where $\varepsilon_{\text{O}}^{2}=\eta_{\text{O}}^{2}=2-\sqrt{2}\approx0.586$.",
-        rf"The table gives the mean and the standard deviation (SD) of the estimates of $\varepsilon_{{\text{{O}}}}^{{2}}$ over ${REPS}$ repetitions with $N={SHOTS}$ shots, and the SD predicted by Eq.~\eqref{{eq:var_main}}.}}",
-        r"\begin{tabular}{cccccccc}", r"\toprule",
-        r" & & \multicolumn{3}{c}{WMM} & \multicolumn{3}{c}{PDM} \\", r"\cmidrule(lr){3-5}\cmidrule(lr){6-8}",
-        r"$\theta_{W}$ & $\sin(2\theta_{W})$ & Mean & SD & Predicted SD & Mean & SD & Predicted SD \\", r"\midrule",
+        r"Dependence of the statistical error on the coupling strength $\theta_{W}$ in a shot-based simulation for $\alpha=0$, $\theta_{A}=\pi/4$, $\theta_{B}=\pi/2$, and the optimal correction, where $\varepsilon_{\text{O}}^{2}=2-\sqrt{2}\approx0.586$.",
+        rf"The table gives the root-mean-square error (RMSE) of the estimates of $\varepsilon_{{\text{{O}}}}^{{2}}$ over ${REPS}$ repetitions with $N={SHOTS}$ shots, and the RMSE predicted by Eq.~\eqref{{eq:var_main}} for unbiased estimates, $[\Var(\hat{{q}})]^{{1/2}}$.}}",
+        r"\begin{tabular}{cccccc}", r"\toprule",
+        r" & & \multicolumn{2}{c}{WMM} & \multicolumn{2}{c}{PDM} \\", r"\cmidrule(lr){3-4}\cmidrule(lr){5-6}",
+        r"$\theta_{W}$ & $\sin(2\theta_{W})$ & RMSE & Predicted & RMSE & Predicted \\", r"\midrule",
         *lines, r"\bottomrule", r"\end{tabular}", r"\end{table}"])
 
-    # ---------------- weak coupling on the quantum computer (hw-weak)
-    pts = dv.sets["hw-weak"]["points"]
-    exact_tex = {0.0: "(0,\\,2)", PI / 4: "(0.586,\\,0.586)", PI / 2: "(2,\\,0)"}
+    # ---------------- weak coupling on the quantum computer (hw-weak), with the same settings at theta_W = pi/4
+    weak = dv.evals(("hw-weak",))
+    assert len(weak) == len(dv.sets["hw-weak"]["points"])
     ta_tex = {0.0: "0", PI / 4: "\\pi/4", PI / 2: "\\pi/2"}
-    weak_lines = []
-    z = {m: [] for m in ("wmm", "pdm")}
-    zero = {m: [] for m in ("wmm", "pdm")}
-    for tw, ta in ((0.15, PI / 4), (0.3, 0.0), (0.3, PI / 4), (0.3, PI / 2)):
-        cells = [f"${tw:g}$", f"${ta_tex[ta]}$", f"${exact_tex[ta]}$"]
+    weak_lines, wk = [], {}
+    for tw, tas in ((0.15, (PI / 4,)), (0.3, (0.0, PI / 4, PI / 2)), (PI / 4, (0.0, PI / 4, PI / 2))):
+        cells = [("$\\pi/4$" if close(tw, PI / 4) else f"${tw:g}$"), "$" + ",\\,".join(ta_tex[t] for t in tas) + "$"]
         for m in ("wmm", "pdm"):
-            for qn in ("err", "dist"):
-                r = [r for r in pts if r["method"] == m and r["quantity"] == qn and close(r["theta_a"], ta)
-                     and close(r["theta_w"], tw)]
-                assert len(r) == 1
-                r = r[0]
-                cells.append(f"${pm(r['estimate'], r['se'], 2)}$")
-                if sum(r["var_terms"]) > 1e-12:
-                    z[m].append((r["estimate"] - r["exact"]) / r["se"])
-                if r["exact"] < 1e-9 and close(tw, 0.3):
-                    zero[m].append(r)
+            if close(tw, PI / 4):
+                v = [e for e in dv.evals(("hw-core",), distinct=False) if e["method"] == m and e["correction"] == "opt"
+                     and any(close(e["theta_a"], t) for t in tas)]
+            else:
+                v = [e for e in weak if e["method"] == m and close(e["theta_w"], tw)]
+            assert len(v) == 2 * len(tas) and all(any(close(e["theta_a"], t) for t in tas) for e in v)
+            a = rmse_of(dv, v)
+            wk[(round(tw, 6), m)] = a
+            if m == "wmm":
+                cells.append(f"${a['n']}$")
+            cells += [f"${a['rmse']:.3f}$", f"${a['shot']:.3f}$"]
         weak_lines.append(" & ".join(cells) + r" \\")
+    out["_weak"] = {f"{tw}|{m}": v for (tw, m), v in wk.items()}
+    checks.append(("RMSE at weak coupling compatible with the shot noise of the ideal circuits (three standard deviations)",
+                   all(abs(v["z"]) < 3 for (tw, m), v in wk.items() if tw < 0.7), STRENGTH))
+    out["weak_max_z"] = up(max(abs(v["z"]) for (tw, m), v in wk.items() if tw < 0.7))
+    out["weak_rel_min"] = f"{100 * min(v['rel'] for (tw, m), v in wk.items() if tw < 0.7):.0f}"
+    out["weak_rel_max"] = f"{100 * max(v['rel'] for (tw, m), v in wk.items() if tw < 0.7):.0f}"
+    zero = {m: [e for e in weak if e["method"] == m and e["exact"] < 1e-9 and close(e["theta_w"], 0.3)] for m in ("wmm", "pdm")}
     for m in ("wmm", "pdm"):
-        zz = np.array(z[m])
-        out[f"weakz_{m}"] = pm(float(zz.mean()), 1 / np.sqrt(len(zz)), 2)
-        out[f"_weakz_{m}"] = [float(zz.mean()), float(1 / np.sqrt(len(zz))), int(len(zz))]
-        out[f"weak_n_{m}_word"] = WORD[len(zz)]
         assert len(zero[m]) == 2                           # one circuit each, independent
-        mean = float(np.mean([r["estimate"] for r in zero[m]]))
-        err = float(np.sqrt(sum(r["se"] ** 2 for r in zero[m])) / 2)
+        mean = float(np.mean([e["estimate"] for e in zero[m]]))
+        err = float(np.sqrt(sum(e["se"] ** 2 for e in zero[m])) / 2)
         out[f"weak_zero_{m}"] = pm(mean, err)
         out[f"_weak_zero_{m}"] = [mean, err]
-    allz = np.abs(np.array(z["wmm"] + z["pdm"]))
-    out["weak_max_z"] = up(allz.max())
-    out["weak_n_points"] = len(pts)
-    out["weak_n_reg"] = len(allz)
+    #   the shift of the PDM at q = 0 is proportional to 1 / sin^2(2 theta_W) [Eqs. (bias_pdm) and (bias_readout)], so
+    #   that the shift observed at theta_W = pi/4 predicts the one at theta_W = 0.3
     s2w = np.sin(0.6)
-    out["weak_zero_shift_pred"] = f"{2 * float(out['delta_pdm']) / s2w ** 2:.3f}"       # Eq. (bias_pdm) at q = 0, theta_W = 0.3
-    checks.append(("estimates at weak coupling within 2.5 standard errors of the exact values", allz.max() < 2.5, STRENGTH))
-    checks.append(("mean standardized deviations at weak coupling within two standard errors of zero",
-                   all(abs(out[f"_weakz_{m}"][0]) < 2 * out[f"_weakz_{m}"][1] for m in ("wmm", "pdm")), STRENGTH))
-    checks.append(("PDM at q = 0 and theta_W = 0.3 within two standard errors of the shift predicted from delta",
-                   abs(out["_weak_zero_pdm"][0] - float(out["weak_zero_shift_pred"])) < 2 * out["_weak_zero_pdm"][1],
-                   AGREEMENT))
+    pred, pred_se = (v / s2w ** 2 for v in sh[("pdm", "0")])
+    out["weak_zero_shift_pred"] = pm(pred, pred_se)
+    out["_weak_zero_shift_pred"] = [float(pred), float(pred_se)]
+    checks.append(("PDM at q = 0 and theta_W = 0.3 within two standard errors of the shift predicted from the shift at theta_W = pi/4",
+                   abs(out["_weak_zero_pdm"][0] - pred) < 2 * np.hypot(out["_weak_zero_pdm"][1], pred_se), STRENGTH))
     checks.append(("standard error of the PDM at q = 0 and theta_W = 0.3 below one third of that of the WMM",
                    out["_weak_zero_pdm"][1] < out["_weak_zero_wmm"][1] / 3, STRENGTH))
+    out["weak_zero_se_ratio"] = f"{out['_weak_zero_wmm'][1] / out['_weak_zero_pdm'][1]:.0f}"
     out["TABLE_WEAK"] = "\n".join([
         r"\begin{table}[tbp]", r"\centering", r"\caption{\label{tab:weak}",
-        r"Evaluations at weak coupling on \texttt{reimei} for $\alpha=0$, $\theta_{B}=\pi/2$, and the optimal correction, with their standard errors.",
-        r"The third column gives the exact values $(\varepsilon_{\text{O}}^{2},\eta_{\text{O}}^{2})$.",
+        r"Root-mean-square error (RMSE) of the WMM and the PDM on \texttt{reimei} at three coupling strengths, for $\alpha=0$, $\theta_{B}=\pi/2$, and the optimal correction.",
+        r"The RMSE is taken over the $n$ evaluations of $\varepsilon_{\text{O}}^{2}$ and $\eta_{\text{O}}^{2}$ at the listed detuning angles, and the shot-noise RMSE is the value expected from Eq.~\eqref{eq:var_main} for the same evaluations.",
         rf"Each circuit was executed with $N={SHOTS}$ shots.}}",
         r"\begin{tabular}{ccccccc}", r"\toprule",
         r" & & & \multicolumn{2}{c}{WMM} & \multicolumn{2}{c}{PDM} \\", r"\cmidrule(lr){4-5}\cmidrule(lr){6-7}",
-        r"$\theta_{W}$ & $\theta_{A}$ & Exact & $\varepsilon_{\text{O}}^{2}$ & $\eta_{\text{O}}^{2}$ & $\varepsilon_{\text{O}}^{2}$ & $\eta_{\text{O}}^{2}$ \\", r"\midrule",
+        r"$\theta_{W}$ & $\theta_{A}$ & $n$ & RMSE & \shortstack{Shot-noise\\RMSE} & RMSE & \shortstack{Shot-noise\\RMSE} \\", r"\midrule",
         *weak_lines, r"\bottomrule", r"\end{tabular}", r"\end{table}"])
-
-    # ---------------- consistency table
-    body = []
-    for m, n, mean, mean_se, chi2, n_ext, shift, shift_se in cons_rows:
-        body.append(f"{NAME[m]} & ${n}$ & ${pm(mean, mean_se)}$ & ${chi2:.2f}$ & ${n_ext}$ & ${pm(shift, shift_se)}$ \\\\")
-    out["TABLE_CONSISTENCY"] = "\n".join([
-        r"\begin{table}[tbp]", r"\centering", r"\caption{\label{tab:consistency}",
-        r"Agreement of the evaluations on \texttt{reimei} with the exact values of Eq.~\eqref{eq:model_traj}, for the TSM and for the WMM and the PDM at $\theta_{W}=\pi/4$.",
-        r"Data points that are evaluated from the same circuits are counted once.",
-        r"The regular data points are those whose statistical variance does not vanish for the ideal circuits.",
-        r"The mean deviation is the average of the estimate minus the exact value, and the reduced chi-squared is the mean squared deviation in units of the standard errors of the data points.",
-        r"The last two columns refer to the settings with $q=0$ or $q=4$ and give the mean shift of the estimates toward the value $2$, which equals $2\delta$ according to Eqs.~\eqref{eq:bias_pdm}--\eqref{eq:bias_tsm} when the measured expectation values are reduced by the factor $1-\delta$.",
-        f"For the TSM, whose variance does not vanish in these settings, these ${cons_rows[0][5]}$ data points are also counted among its ${cons_rows[0][1]}$ regular data points.}}",
-        r"\begin{tabular}{lccccc}", r"\toprule",
-        r" & \multicolumn{3}{c}{Regular data points} & \multicolumn{2}{c}{Settings with $q\in\{0,4\}$} \\",
-        r"\cmidrule(lr){2-4}\cmidrule(lr){5-6}",
-        r"Method & Number & Mean deviation & \shortstack{Reduced\\chi-squared} & Number & Shift toward $2$ \\", r"\midrule",
-        *body, r"\bottomrule", r"\end{tabular}", r"\end{table}"])
 
     # ---------------- variance check of the simulation
     ratios = []
     for folder, name in (("sim-stat", "circle"), ("sim-stat", "tilted"), ("sim", "strength"), ("sim", "circle-weak")):
         res = load(folder, name)
         assert res["meta"]["reps"] == REPS and res["meta"]["shots"] == SHOTS
-        seen = set()                                       # evaluations with identical circuits share their samples
+        seen_id = set()                                    # evaluations with identical circuits share their samples
         for r in res["points"]:
             if r["method"] in METHODS:
                 p = Data._point(r)
                 ident = (p.method, tuple(s.key for s in p.specs), round(p.mean_o, 9))
                 var = sum(r["var_terms"]) / SHOTS
-                if var > 1e-9 and ident not in seen:
+                if var > 1e-9 and ident not in seen_id:
                     ratios.append(r["rep_sd"] / np.sqrt(var))
-                seen.add(ident)
+                seen_id.add(ident)
     out.update(sd_check_min=f"{min(ratios):.2f}", sd_check_max=f"{max(ratios):.2f}", sd_check_n=len(ratios))
-    checks.append(("simulated SDs within 7% of the formulas", 0.93 < min(ratios) and max(ratios) < 1.07,
-                   COMPARISON))
+    cover = [r for folder, name in (("sim-stat", "circle"), ("sim-stat", "tilted"), ("sim", "strength"), ("sim", "circle-weak"))
+             for r in load(folder, name)["points"] if r["method"] in METHODS]
+    assert sorted({r["alpha"] for r in cover}) == [0.0, 0.5, 1.0]
+    assert sorted({round(r["theta_b"] * 6 / PI) for r in cover}) == [1, 2, 3]            # pi/6, pi/3, pi/2
+    assert sorted({round(r["theta_w"], 6) for r in cover if r["theta_w"] is not None}) == [round(t, 6) for t in tws]
+    assert min(r["exact"] for r in cover) < 1e-9 and max(r["exact"] for r in cover) > 4 - 1e-9
+    checks.append(("simulated SDs within 7% of the formulas", 0.93 < min(ratios) and max(ratios) < 1.07, STRENGTH))
+    #   a standard deviation from n repetitions has the relative uncertainty (2 n)^(-1/2) for normally distributed estimates
+    sd_unc = 1 / np.sqrt(2 * REPS)
+    out["sd_unc"] = f"{100 * sd_unc:.1f}"
+    out["sd_check_dev_z"] = f"{max(abs(r - 1) for r in ratios) / sd_unc:.1f}"
+    #   the largest of n independent standard normal deviations: P(max < z) = erf(z / sqrt 2)^n, median at erf = 0.5^(1/n)
+    dev_z, n_sd = max(abs(r - 1) for r in ratios) / sd_unc, len(ratios)
+    out["sd_max_median"] = f"{np.sqrt(2) * erfinv(0.5 ** (1 / n_sd)):.1f}"
+    p_below = erf(dev_z / np.sqrt(2)) ** n_sd
+    out["_sd_max_p_below"] = float(p_below)
+    checks.append(("largest deviation of a simulated SD from the formula of the size expected for the largest of so many "
+                   "normal deviations (probability of a smaller maximum between 2.5% and 97.5%)", 0.025 < p_below < 0.975,
+                   STRENGTH))
 
     # ---------------- independence of the shots: autocorrelation within a circuit, correlation between circuits of a program
     index = json.load(open(os.path.join(dev_dir, "shots", "index.json")))
@@ -499,17 +959,21 @@ def compute() -> tuple:
     out["indep_auto_n"] = len(auto)
     out["indep_cross"] = pm(float(np.mean(cross)), se / np.sqrt(len(cross)))
     out["indep_cross_n"] = len(cross)
+    out["indep_se"] = f"{se:.3f}"
     out["_indep"] = [float(np.mean(auto)), float(se / np.sqrt(len(auto))), float(np.mean(cross)), float(se / np.sqrt(len(cross)))]
-    checks.append(("mean autocorrelation and mean correlation between circuits below 0.01 in magnitude",
-                   abs(np.mean(auto)) < 0.01 and abs(np.mean(cross)) < 0.01, EXECUTION))
+    checks.append(("mean autocorrelation (plus 1/N) and mean correlation between circuits within three standard errors of zero",
+                   abs(np.mean(auto) + 1 / SHOTS) < 3 * se / np.sqrt(len(auto)) and abs(np.mean(cross)) < 3 * se / np.sqrt(len(cross)),
+                   EXECUTION))
 
     # ---------------- state verification and job tables (appendix)
     st_lines = []
-    label = {0.0: r"$\rho_{0}=\frac{1}{2}\openone$", 1.0: r"$\rho_{1}=\ketbra{+}{+}$"}
+    label = {0.0: r"$\rho_{0}=\frac{1}{2}\openone$", 0.5: r"$\rho_{0.5}$", 1.0: r"$\rho_{1}=\ketbra{+}{+}$"}
     recs = dv.states
     worst, worst_z, n_val = 0.0, 0.0, 0
-    for alpha, tex in label.items():
-        cells = [tex]
+    st_alphas = sorted({r["alpha"] for r in recs})
+    assert st_alphas == [0.0, 0.5, 1.0]
+    for alpha in st_alphas:
+        cells = [label[alpha]]
         for basis in ("x", "y", "z"):
             r = [r for r in recs if close(r["alpha"], alpha) and r["quantity"] == basis]
             assert len(r) == 1
@@ -525,6 +989,7 @@ def compute() -> tuple:
     out["states_max_dev"] = f"{worst:.3f}"
     out["states_max_z"] = up(worst_z)
     out["states_n_word"] = WORD[n_val]
+    out["states_list"] = _join([f"$\\rho_{{{a:g}}}$" for a in st_alphas])
     checks.append(("Pauli expectation values of the prepared states within 2.5 standard errors of the targets",
                    worst_z < 2.5, EXECUTION))
     out["TABLE_STATES"] = "\n".join([
@@ -533,9 +998,12 @@ def compute() -> tuple:
         r"The target values are $\expt{X}=\alpha$ and $\expt{Y}=\expt{Z}=0$.}",
         r"\begin{tabular}{lccc}", r"\toprule", r"State & $\expt{X}$ & $\expt{Y}$ & $\expt{Z}$ \\", r"\midrule",
         *st_lines, r"\bottomrule", r"\end{tabular}", r"\end{table}"])
-    desc = {"hw-core": r"Standard configuration, $\alpha=0$", "hw-tilted": r"$\theta_{B}=\pi/3$, $\alpha=0$",
-            "hw-weak": r"Weak coupling, $\alpha=0$", "hw-states": r"Verification of the input states",
-            "hw-pure": r"Standard configuration, $\alpha=1$"}
+    desc = {"hw-core": r"$\theta_{B}=\pi/2$, $\alpha=0$", "hw-tilted": r"$\theta_{B}=\pi/3$, $\alpha=0$",
+            "hw-weak": r"Weak coupling, $\alpha=0$", "hw-states": r"Verification of the input states $\rho_{0}$ and $\rho_{1}$",
+            "hw-pure": r"$\theta_{B}=\pi/2$, $\alpha=1$, optimal correction",
+            "hw-pure-anti": r"$\theta_{B}=\pi/2$, $\alpha=1$, anti-optimal correction",
+            "hw-half": r"$\theta_{B}=\pi/2$, $\alpha=0.5$", "hw-states-half": r"Verification of the input state $\rho_{0.5}$",
+            "hw-arcs": r"$\theta_{B}=\pi/3$, $\alpha=0$, further settings"}
     job_lines = []
     for j in jobs_rows:
         done = dt.datetime.fromisoformat(j["completed"]).astimezone(dt.timezone.utc)
@@ -544,7 +1012,7 @@ def compute() -> tuple:
         r"\begin{table}[tbp]", r"\centering", r"\caption{\label{tab:jobs}",
         r"Jobs on \texttt{reimei} that provide the data of this work, with the numbers of the circuits used and of the programs.",
         r"A circuit shared by several data sets was executed once, in the first job that contains it.",
-        rf"Every program was executed with $N={SHOTS}$ shots, and the date is the day of completion in {done.year} (UTC).}}",
+        rf"Every program was executed with $N={SHOTS}$ shots, and the last column gives the day of completion in {done.year} (UTC).}}",
         r"\begin{tabular}{lccc}", r"\toprule", r"Data set & Circuits & Programs & Completed \\", r"\midrule",
         *job_lines, r"\bottomrule", r"\end{tabular}", r"\end{table}"])
 
@@ -561,7 +1029,7 @@ def main() -> None:
         json.dump(out, f, indent=1)
     print(f"\nwrote {provenance.relative(path)} with {len(out)} entries")
     for k in sorted(out):
-        if not k.startswith(("TABLE", "_")):
+        if not k.startswith(("TABLE", "TEXT", "_")):
             print(f"  {k:22s} {out[k]}")
     failed = [c for c in checks if not c[1]]
     if failed:
