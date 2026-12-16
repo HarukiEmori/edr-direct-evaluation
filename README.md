@@ -82,6 +82,7 @@ $P scripts/verify_theory.py                                        # formulas an
 $P scripts/run_simulation.py --sets strength circle-weak --reps 2000                  # simulation with 500 shots per circuit (results/sim)
 $P scripts/run_simulation.py --sets circle tilted --reps 2000 --out results/sim-stat
 $P scripts/nexus_collect.py --campaign reimei --offline --sets hw-core hw-tilted hw-weak hw-states hw-pure hw-pure-anti hw-half hw-states-half hw-arcs
+$P scripts/nexus_collect.py --campaign reimei-repeat --base reimei --offline --sets hw-pure-anti   # the repeated job
 $P scripts/make_figures.py                                         # figures/*.pdf and *.png
 $P scripts/paper_numbers.py                                        # numbers and tables of the paper (results/paper_numbers.json)
 ```
@@ -113,12 +114,22 @@ circuits, and a circuit that is shared by several data sets was executed once.
 The job `hw-states` contains 12 circuits, of which the paper uses the 6 circuits of the states with
 `alpha = 0` and `alpha = 1`.
 
+The two programs of the job `hw-pure-anti` were executed a second time on `reimei`, in a job completed on
+December 16, 2026 (UTC), with the same circuits in the same order and 500 shots per circuit.
+Its records are in `results/reimei-repeat/`.
+The paper reports this repetition in the appendix on the groups of data points; all its other results, including
+the tables, the figures, and the root-mean-square errors, use the first execution.
+`nexus_collect.py --base reimei` evaluates the data points that contain a repeated circuit and takes the circuits
+that were not repeated (the circuits of the TSM that prepare the eigenstate, executed in the job `hw-core`) from
+`results/reimei/`.
+
 A new run needs an account of Quantinuum Nexus (`qnx login` in a terminal) and credits.
 
 ```bash
 $P scripts/nexus_submit.py --sets hw-core --device reimei --shots 500                              # plan and cost estimate, nothing is sent
 $P scripts/nexus_submit.py --sets hw-core --device reimei --shots 500 --submit --confirm-hardware
 $P scripts/nexus_collect.py --campaign reimei --sets hw-core                                       # status, download, evaluation
+$P scripts/nexus_submit.py --sets hw-pure-anti --device reimei --shots 500 --campaign reimei-repeat --repeat reimei/hw-pure-anti-reimei-20261214-033138   # a recorded job executed again
 ```
 
 ## Results
@@ -128,6 +139,7 @@ $P scripts/nexus_collect.py --campaign reimei --sets hw-core                    
 | `results/sim/` | Shot-based simulation of the data sets `strength` and `circle-weak` (500 shots per circuit, 2000 repetitions) |
 | `results/sim-stat/` | Shot-based simulation of the data sets `circle` and `tilted` (500 shots per circuit, 2000 repetitions), for the statistics of the estimators |
 | `results/reimei/` | Demonstration on `reimei` |
+| `results/reimei-repeat/` | Second execution of the job `hw-pure-anti` on `reimei` |
 | `results/paper_numbers.json` | Numbers and tables of the paper |
 
 Each `<set>.json` contains the counts of every circuit, the estimates with their standard errors, and the

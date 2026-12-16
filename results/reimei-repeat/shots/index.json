@@ -1,0 +1,122 @@
+{
+ "tsm|dist|rho|1|x|0.7853981634|1.570796327|2.35619449|-|-|x": {
+  "file": "56c5f875be6a0b8682a2.npz",
+  "job_id": "bf6057b5-b8b9-47a8-8ac9-6b4b4cdf7d1b",
+  "device": "reimei",
+  "shots": 500
+ },
+ "pdm|dist|-|1|x|3.141592654|1.570796327|4.71238898|-|0.7853981634|x": {
+  "file": "8639f35a5729a24dfcaf.npz",
+  "job_id": "bf6057b5-b8b9-47a8-8ac9-6b4b4cdf7d1b",
+  "device": "reimei",
+  "shots": 500
+ },
+ "wmm|dist|-|1|x|0.7853981634|1.570796327|2.35619449|-|0.7853981634|x": {
+  "file": "7f3e5dc2f2e05c5c7045.npz",
+  "job_id": "bf6057b5-b8b9-47a8-8ac9-6b4b4cdf7d1b",
+  "device": "reimei",
+  "shots": 500
+ },
+ "wmm|dist|-|1|x|0|1.570796327|1.570796327|-|0.7853981634|x": {
+  "file": "1a8326d12edfa27cbff8.npz",
+  "job_id": "bf6057b5-b8b9-47a8-8ac9-6b4b4cdf7d1b",
+  "device": "reimei",
+  "shots": 500
+ },
+ "tsm|dist|orho|1|x|2.35619449|1.570796327|3.926990817|-|-|x": {
+  "file": "1484292a72cb1b948684.npz",
+  "job_id": "bf6057b5-b8b9-47a8-8ac9-6b4b4cdf7d1b",
+  "device": "reimei",
+  "shots": 500
+ },
+ "tsm|dist|rho|1|x|3.141592654|1.570796327|4.71238898|-|-|x": {
+  "file": "056c02b5962a0774391b.npz",
+  "job_id": "bf6057b5-b8b9-47a8-8ac9-6b4b4cdf7d1b",
+  "device": "reimei",
+  "shots": 500
+ },
+ "pdm|dist|-|1|x|0|1.570796327|1.570796327|-|0.7853981634|x": {
+  "file": "b31680ebe5033097105f.npz",
+  "job_id": "bf6057b5-b8b9-47a8-8ac9-6b4b4cdf7d1b",
+  "device": "reimei",
+  "shots": 500
+ },
+ "pdm|dist|-|1|x|1.570796327|1.570796327|3.141592654|-|0.7853981634|x": {
+  "file": "3fe91e3164a1ccc35918.npz",
+  "job_id": "bf6057b5-b8b9-47a8-8ac9-6b4b4cdf7d1b",
+  "device": "reimei",
+  "shots": 500
+ },
+ "wmm|dist|-|1|x|1.570796327|1.570796327|3.141592654|-|0.7853981634|x": {
+  "file": "4db6498a40d4cf62d773.npz",
+  "job_id": "bf6057b5-b8b9-47a8-8ac9-6b4b4cdf7d1b",
+  "device": "reimei",
+  "shots": 500
+ },
+ "tsm|dist|rho|1|x|1.570796327|1.570796327|3.141592654|-|-|x": {
+  "file": "3ef6121b8b0899d0b12f.npz",
+  "job_id": "bf6057b5-b8b9-47a8-8ac9-6b4b4cdf7d1b",
+  "device": "reimei",
+  "shots": 500
+ },
+ "tsm|dist|rho|1|x|0|1.570796327|1.570796327|-|-|x": {
+  "file": "b20aa59261e175e936d4.npz",
+  "job_id": "bf6057b5-b8b9-47a8-8ac9-6b4b4cdf7d1b",
+  "device": "reimei",
+  "shots": 500
+ },
+ "tsm|dist|rho|1|x|2.35619449|1.570796327|3.926990817|-|-|x": {
+  "file": "b3a162df1ac9f9a77a3f.npz",
+  "job_id": "bf6057b5-b8b9-47a8-8ac9-6b4b4cdf7d1b",
+  "device": "reimei",
+  "shots": 500
+ },
+ "pdm|dist|-|1|x|0.7853981634|1.570796327|2.35619449|-|0.7853981634|x": {
+  "file": "fd34e71eadc53c2a15a8.npz",
+  "job_id": "bf6057b5-b8b9-47a8-8ac9-6b4b4cdf7d1b",
+  "device": "reimei",
+  "shots": 500
+ },
+ "tsm|dist|orho|1|x|0.7853981634|1.570796327|2.35619449|-|-|x": {
+  "file": "d8a16051fa34bc776d53.npz",
+  "job_id": "bf6057b5-b8b9-47a8-8ac9-6b4b4cdf7d1b",
+  "device": "reimei",
+  "shots": 500
+ },
+ "wmm|dist|-|1|x|3.141592654|1.570796327|4.71238898|-|0.7853981634|x": {
+  "file": "1f81d97ee2323b7c7271.npz",
+  "job_id": "bf6057b5-b8b9-47a8-8ac9-6b4b4cdf7d1b",
+  "device": "reimei",
+  "shots": 500
+ },
+ "tsm|dist|orho|1|x|3.141592654|1.570796327|4.71238898|-|-|x": {
+  "file": "a55b56c0608f95eaad3d.npz",
+  "job_id": "bf6057b5-b8b9-47a8-8ac9-6b4b4cdf7d1b",
+  "device": "reimei",
+  "shots": 500
+ },
+ "wmm|dist|-|1|x|2.35619449|1.570796327|3.926990817|-|0.7853981634|x": {
+  "file": "3e1249bf7e0a69f52599.npz",
+  "job_id": "bf6057b5-b8b9-47a8-8ac9-6b4b4cdf7d1b",
+  "device": "reimei",
+  "shots": 500
+ },
+ "tsm|dist|orho|1|x|1.570796327|1.570796327|3.141592654|-|-|x": {
+  "file": "19f3a34d3406f41fcf4b.npz",
+  "job_id": "bf6057b5-b8b9-47a8-8ac9-6b4b4cdf7d1b",
+  "device": "reimei",
+  "shots": 500
+ },
+ "tsm|dist|orho|1|x|0|1.570796327|1.570796327|-|-|x": {
+  "file": "788e4ac604b4bbb1c8da.npz",
+  "job_id": "bf6057b5-b8b9-47a8-8ac9-6b4b4cdf7d1b",
+  "device": "reimei",
+  "shots": 500
+ },
+ "pdm|dist|-|1|x|2.35619449|1.570796327|3.926990817|-|0.7853981634|x": {
+  "file": "511a0a8ae3980d59d8b6.npz",
+  "job_id": "bf6057b5-b8b9-47a8-8ac9-6b4b4cdf7d1b",
+  "device": "reimei",
+  "shots": 500
+ }
+}

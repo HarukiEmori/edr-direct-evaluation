@@ -72,19 +72,19 @@ class _FakeNexus:
         return job
 
 
-def test_submit_and_collect_with_a_fake_service(tmp_path, monkeypatch):
+def _install_fake_service(monkeypatch) -> _FakeNexus:
+    """Put the stand-in in the place of qnexus; the shots of a job are sampled with a seed that depends on the job."""
     from pytket.extensions.qiskit import AerBackend
-
-    from edur import nexus
 
     fake = _FakeNexus()
     backend = AerBackend()
 
     def results(job):
         out = []
+        seed = 1 + sorted(fake.jobs).index(job.id)
         for ref, shots in zip(fake.jobs[job.id]["refs"], fake.jobs[job.id]["shots"]):
             circ = backend.get_compiled_circuit(fake.programs[ref.id], optimisation_level=0)
-            res = backend.run_circuit(circ, n_shots=shots, seed=1)
+            res = backend.run_circuit(circ, n_shots=shots, seed=seed)
             out.append(types.SimpleNamespace(get_input=lambda ref=ref: ref, download_result=lambda res=res: res))
         return out
 
@@ -96,6 +96,13 @@ def test_submit_and_collect_with_a_fake_service(tmp_path, monkeypatch):
         setattr(module, attr, getattr(fake, attr))
     module.jobs = fake.jobs_ns
     monkeypatch.setitem(sys.modules, "qnexus", module)
+    return fake
+
+
+def test_submit_and_collect_with_a_fake_service(tmp_path, monkeypatch):
+    from edur import nexus
+
+    fake = _install_fake_service(monkeypatch)
 
     pts = dataset("hw-weak")[:6]
     out_dir = str(tmp_path / "campaign")
@@ -122,3 +129,60 @@ def test_submit_and_collect_with_a_fake_service(tmp_path, monkeypatch):
     assert nexus.plan(pts, 200, out_dir)["n_submit"] == 0                             # stored: nothing left to submit
     log = [json.loads(line) for line in open(os.path.join(out_dir, "jobs.jsonl"))]
     assert [r["event"] for r in log] == ["submitted", "completed"]
+
+
+def test_repetition_of_a_job_with_a_fake_service(tmp_path, monkeypatch):
+    """A repetition sends the programs of the recorded job again and is evaluated with the circuits it shares."""
+    import importlib.util
+
+    from edur import nexus
+
+    fake = _install_fake_service(monkeypatch)
+    root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
+    spec = importlib.util.spec_from_file_location("nexus_collect", os.path.join(root, "scripts", "nexus_collect.py"))
+    collect_script = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(collect_script)
+    monkeypatch.setattr(collect_script.provenance, "show", lambda *a, **k: None)
+
+    pts = dataset("hw-pure-anti")
+    earlier = [p for p in pts if p.quantity == "err"] + [p for p in dataset("hw-core")
+                                                         if (p.method, p.quantity, p.correction) == ("tsm", "dist", "anti")]
+    first_dir, repeat_dir, shots = str(tmp_path / "first"), str(tmp_path / "repeat"), 200
+    nexus.submit(earlier, shots, "reimei-E", first_dir, name="earlier")
+    nexus.collect(first_dir)
+    original = nexus.submit(pts, shots, "reimei-E", first_dir, name="hw-pure-anti")
+    nexus.collect(first_dir)
+    assert original["n_circuits"] == 20 and original["n_programs"] == 2    # the disturbance circuits of the pure state
+    original = json.load(open(os.path.join(first_dir, f"manifest-{original['job_name']}.json")))
+
+    plan = nexus.plan(pts, shots, repeat_dir, repeat=original)
+    assert [[s.key for s in prog] for prog in plan["programs"]] == [prog["keys"] for prog in original["programs"]]
+    assert plan["cost_estimate"] == pytest.approx(original["cost_estimate"])
+    assert nexus.plan(pts, shots, first_dir, repeat=original)["n_submit"] == 0    # stored there: not in the same campaign
+    with pytest.raises(ValueError):
+        nexus.plan(dataset("hw-weak"), shots, repeat_dir, repeat=original)         # the job is not part of that data set
+    before = len(fake.programs)
+    manifest = nexus.submit(pts, shots, "reimei-E", repeat_dir, name="hw-pure-anti", repeat=original)
+    assert manifest["repeat_of"] == dict(job_name=original["job_name"], job_id=original["job_id"])
+    assert [prog["keys"] for prog in manifest["programs"]] == [prog["keys"] for prog in original["programs"]]
+    assert (manifest["segments"], manifest["seed"]) == (original["segments"], original["seed"])
+    sent = list(fake.programs.values())[before:]                                   # gate for gate the recorded programs
+    recorded = [fake.programs[prog["ref_id"]] for prog in original["programs"]]
+    assert [[str(c) for c in p.get_commands()] for p in sent] == [[str(c) for c in p.get_commands()] for p in recorded]
+    assert nexus.submit(pts, shots, "reimei-E", repeat_dir, name="hw-pure-anti", repeat=original) is None   # pending
+    assert nexus.collect(repeat_dir)[0]["state"] == "collected"
+
+    assert collect_script.evaluate_set(repeat_dir, "hw-pure-anti") is None         # the shared circuits are not there
+    res = collect_script.evaluate_set(repeat_dir, "hw-pure-anti", first_dir)
+    assert res["meta"]["n_points"] == 15 and res["meta"]["n_circuits"] == 25 and res["meta"]["base"] == "first"
+    assert {r["quantity"] for r in res["points"]} == {"dist"}
+    assert sorted(j.get("repeat_of", "") for j in res["meta"]["jobs"]) == ["", original["job_name"]]
+    first, _ = nexus.counts_of(first_dir, pts)
+    own, _ = nexus.counts_of(repeat_dir, pts)
+    repeated = {key for prog in original["programs"] for key in prog["keys"]}
+    assert set(own) == repeated
+    for key, n in res["counts"].items():                   # the repeated circuits from the repetition, the rest from the base
+        assert np.array_equal(n, own[key] if key in repeated else first[key])
+    assert any(not np.array_equal(own[key], first[key]) for key in repeated)       # a new execution, not a copy
+    for r, p in zip(res["points"], [p for p in pts if p.quantity == "dist"]):
+        assert abs(r["estimate"] - p.exact) < 6 * r["se"] + 0.05

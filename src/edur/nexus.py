@@ -26,6 +26,7 @@ import glob
 import hashlib
 import json
 import os
+import sys
 import time
 
 import numpy as np
@@ -37,7 +38,7 @@ from .estimators import counts_from_shots
 from .programs import build_program, pack, parse_shots, program_bits, program_cost
 
 __all__ = ["login_status", "device_record", "plan", "submit", "status", "collect", "refresh_backends", "load_shots",
-           "counts_of", "REAL_DEVICES"]
+           "counts_of", "programs_of", "REAL_DEVICES"]
 
 REAL_DEVICES = ("reimei",)       # devices that are quantum processors (everything else here is an emulator or checker)
 
@@ -110,19 +111,37 @@ def _pending_keys(out_dir: str) -> set:
     return keys
 
 
-def plan(points: list, shots: int, out_dir: str, segments: int = 12, seed: int = 0, like: str | None = None) -> dict:
+def programs_of(manifest: dict) -> list:
+    """The programs of a recorded job, each as the list of its circuits in the recorded order."""
+    return [[_spec_from(manifest["specs"][k]) for k in prog["keys"]] for prog in manifest["programs"]]
+
+
+def plan(points: list, shots: int, out_dir: str, segments: int = 12, seed: int = 0, like: str | None = None,
+         repeat: dict | None = None) -> dict:
     """What a submission would contain: programs, circuits, shots and the cost estimate (nothing is sent).
 
     With ``like`` (another campaign directory) the circuits stored there are left out as well, so that a checker
     or an emulator receives exactly the programs that a submission to that campaign would contain.
+
+    With ``repeat`` (the manifest of an earlier job of the data set) the submission consists of the programs of
+    that job, circuit for circuit in the recorded order, and of nothing else.  A repetition belongs in a campaign
+    directory of its own: nothing is planned if one of its circuits is already stored or pending in ``out_dir``.
     """
     specs = circuits_of(points)
     done = set(_load_index(out_dir)) if os.path.isdir(out_dir) else set()
     if like is not None:
         done |= set(_load_index(like))
     pending = _pending_keys(out_dir) if os.path.isdir(out_dir) else set()
-    todo = [s for s in specs if s.key not in done and s.key not in pending]
-    programs = pack(todo, segments, seed)
+    if repeat is None:
+        todo = [s for s in specs if s.key not in done and s.key not in pending]
+        programs = pack(todo, segments, seed)
+    else:
+        programs = programs_of(repeat)
+        todo = [s for prog in programs for s in prog]
+        if not {s.key for s in todo} <= {s.key for s in specs}:
+            raise ValueError(f"the job {repeat['job_name']} contains circuits that do not belong to the data set")
+        if any(s.key in done or s.key in pending for s in todo):
+            programs, todo = [], []
     cost = [program_cost(p, shots) for p in programs]
     return dict(n_points=len(points), n_circuits=len(specs), n_stored=sum(s.key in done for s in specs),
                 n_pending=sum(s.key in pending for s in specs), n_submit=len(todo), n_programs=len(programs),
@@ -132,16 +151,19 @@ def plan(points: list, shots: int, out_dir: str, segments: int = 12, seed: int =
 
 def submit(points: list, shots: int, device: str, out_dir: str, name: str, project: str = "edur",
            segments: int = 12, seed: int = 0, cost_margin: float = 2.0, allow_dirty: bool = False,
-           like: str | None = None) -> dict | None:
+           like: str | None = None, repeat: dict | None = None) -> dict | None:
     """Start one execute job with the circuits of ``points`` that are neither stored nor pending.
 
     Returns the manifest, or ``None`` if nothing had to be submitted.  For a quantum processor the working
     tree must equal the commit (so that the record identifies the program), unless ``allow_dirty`` is set.
+    With ``repeat`` (the manifest of an earlier job) the job consists of the programs of that job, see :func:`plan`.
     """
     import qnexus as qnx
 
     os.makedirs(os.path.join(out_dir, "shots"), exist_ok=True)
-    p = plan(points, shots, out_dir, segments, seed, like)
+    if repeat is not None:                         # the programs are taken as recorded, so the record keeps their packing
+        segments, seed = repeat["segments"], repeat["seed"]
+    p = plan(points, shots, out_dir, segments, seed, like, repeat)
     if not p["n_submit"]:
         return None
     prog_info = provenance.program_info()
@@ -172,13 +194,16 @@ def submit(points: list, shots: int, device: str, out_dir: str, name: str, proje
                   for r, prog, c in zip(refs, p["programs"], p["program_costs"])],
         specs={s.key: _spec_dict(s) for prog in p["programs"] for s in prog},
     )
+    if repeat is not None:
+        manifest["repeat_of"] = dict(job_name=repeat["job_name"], job_id=repeat["job_id"])
     path = os.path.join(out_dir, f"manifest-{job_name}.json")
     with open(path, "w") as f:
         json.dump(manifest, f, indent=1)
     _log(out_dir, dict(event="submitted", job_name=job_name, job_id=manifest["job_id"], device=device, shots=int(shots),
                        programs=p["n_programs"], circuits=p["n_submit"], cost_estimate=p["cost_estimate"],
                        commit=prog_info["commit"], modified=bool(prog_info["modified"]), time=manifest["submitted"],
-                       device_state=manifest["device_state"], device_noise_date=manifest["device_noise_date"]))
+                       device_state=manifest["device_state"], device_noise_date=manifest["device_noise_date"],
+                       **({"repeat_of": repeat["job_name"]} if repeat is not None else {})))
     return manifest
 
 
@@ -289,8 +314,9 @@ def collect(out_dir: str) -> list:
                 cost = None
             try:                                   # snapshot of the device at execution (error rates, gate set)
                 _save_backend(out_dir, m["job_name"], by_input[m["programs"][0]["ref_id"]])
-            except Exception:
-                pass                               # informative only
+            except Exception as exc:               # the shots are stored; the record can be downloaded again
+                print(f"{m['job_name']}: the record of the device was not stored ({type(exc).__name__}: {exc}); "
+                      f"download it again with nexus.refresh_backends", file=sys.stderr)
             m.update(state="collected", nexus_status=state, cost=cost, queued=_iso(st.queued_time),
                      running=_iso(st.running_time), completed=_iso(st.completed_time), collected=provenance.now())
             _log(out_dir, dict(event="completed", job_name=m["job_name"], job_id=m["job_id"], cost=cost,

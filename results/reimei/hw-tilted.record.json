@@ -3,18 +3,16 @@
  "entry": "scripts/nexus_collect.py",
  "program": {
   "repository": "https://github.com/HarukiEmori/edr-direct-evaluation",
-  "commit": "0188f1b76c5a8a47b15c359dc1dce3052a73720c",
+  "commit": "ca4d5f87ddc8100cbc8a4009223dd0c3896050ce",
   "branch": "main",
   "modified": [
-   "scripts/make_figures.py",
+   "scripts/nexus_collect.py",
    "scripts/nexus_submit.py",
    "scripts/paper_numbers.py",
-   "scripts/verify_theory.py",
-   "src/edur/design.py",
-   "src/edur/figures.py",
    "src/edur/nexus.py",
-   "tests/test_circuits.py",
-   "tests/test_programs.py"
+   "tests/test_programs.py",
+   "tests/test_repetition.py",
+   "tests/test_statistics.py"
   ]
  },
  "environment": {
@@ -67,5 +65,5 @@
   }
  ],
  "output": "results/reimei/hw-tilted.json",
- "evaluated": "2026-12-15T00:00:00+0900"
+ "evaluated": "2026-12-17T02:54:11+0900"
 }

@@ -4,8 +4,8 @@
  "reps": 2000,
  "TEXT_SETTINGS": "On \\texttt{reimei}, the three methods were applied in the standard configuration to the states $\\rho_{\\alpha}$ with $\\alpha=1$, $0.5$, and $0$ at $\\theta_{A}=0$, $\\pi/4$, $\\pi/2$, $3\\pi/4$, and $\\pi$ with the optimal and the anti-optimal correction.\nFor $\\theta_{B}=\\pi/3$, they were applied to the maximally mixed state at $\\theta_{A}=0$, $\\pi/6$, and $\\pi/3$ and at these angles increased by $\\pi$, with the optimal and the anti-optimal correction.",
  "alpha_rows": "$\\alpha=1$, $\\alpha=0.5$, and $\\alpha=0$",
- "hw_dates": "from November 30 to December 1 and on December 14, 2026",
- "hw_dates_bib": "November 30--December 1 and December 14, 2026",
+ "hw_dates": "from November 30 to December 1, on December 14, and on December 16, 2026",
+ "hw_dates_bib": "November 30--December 1, December 14, and December 16, 2026",
  "n_jobs": 9,
  "n_programs": 30,
  "n_circuits": 300,
@@ -23,7 +23,7 @@
  "rmse_tsm": "0.090",
  "shot_tsm": "0.089",
  "n_points_tsm": 61,
- "shift_tsm": "0.000\\pm0.016",
+ "shift_tsm": "0.001\\pm0.016",
  "n_ext": 16,
  "shift0_wmm": "0.033\\pm0.006",
  "shift4_wmm": "0.042\\pm0.006",
@@ -37,7 +37,7 @@
  "rmse_pdm": "0.071",
  "shot_pdm": "0.063",
  "n_points_pdm": 61,
- "shift_pdm": "0.018\\pm0.003",
+ "shift_pdm": "0.019\\pm0.003",
  "delta_pdm": "0.009",
  "_accuracy": {
   "tsm": {
@@ -337,8 +337,81 @@
  "group_same_wmm": "0.015\\pm0.031",
  "group_pdm_anti_half": "-0.007\\pm0.032",
  "group_pdm_anti_zero": "0.028\\pm0.031",
- "group_top_shift_max": "0.018",
- "TABLE_ACCURACY": "\\begin{table}[tbp]\n\\centering\n\\caption{\\label{tab:accuracy}\nAccuracy of the three methods on \\texttt{reimei}, for the TSM and for the WMM and the PDM at $\\theta_{W}=\\pi/4$.\nA data point is an evaluation of a squared error or a squared disturbance with a distinct set of circuits (Sec.~\\ref{subsubsec:implementation}); it uses three circuits in the TSM and one circuit in the WMM and the PDM.\nThe root-mean-square error (RMSE) is the square root of the mean squared deviation of the estimates from the exact values of Eq.~\\eqref{eq:model_traj}, taken over the data points of a method.\nIt contains the statistical error and the systematic shifts caused by the device.\nThe shot-noise RMSE is the value expected from the statistical error alone, the square root of the mean of the variances \\eqref{eq:var_main} of the data points.\nThe last column gives the mean shift of the estimates toward the value $2$ in the settings with $q=0$ or $q=4$, where the ideal outcomes of the WMM and the PDM are deterministic.\nEach method has $61$ data points, $16$ of which belong to these settings, and each circuit was executed with $N=500$ shots.}\n\\begin{tabular}{lccccc}\n\\toprule\nMethod & \\shortstack{Shots per\\\\data point} & \\shortstack{Data\\\\points} & RMSE & \\shortstack{Shot-noise\\\\RMSE} & \\shortstack{Shift toward $2$\\\\at $q\\in\\{0,4\\}$} \\\\\n\\midrule\nTSM & $3N$ & $61$ & $0.090$ & $0.089$ & $0.000\\pm0.016$ \\\\\nWMM & $N$ & $61$ & $0.073$ & $0.063$ & $0.038\\pm0.004$ \\\\\nPDM & $N$ & $61$ & $0.071$ & $0.063$ & $0.018\\pm0.003$ \\\\\n\\bottomrule\n\\end{tabular}\n\\end{table}",
+ "group_top_shift_max": "0.019",
+ "_repeat": {
+  "job": "hw-pure-anti-reimei-20261216-020553",
+  "completed": "2026-12-16T08:46:46+00:00",
+  "cost_hqc": 94.8,
+  "groups": {
+   "pdm|dist|1.0|1.570796|anti": {
+    "first": [
+     -0.11608542494923801,
+     0.03210443878936307
+    ],
+    "repetition": [
+     -0.04408542494923806,
+     0.031265477770224474
+    ]
+   },
+   "tsm|dist|1.0|1.570796|anti": {
+    "first": [
+     0.011114575050761966,
+     0.04161086647039249
+    ],
+    "repetition": [
+     0.04871457505076193,
+     0.041610419536794584
+    ]
+   },
+   "wmm|dist|1.0|1.570796|anti": {
+    "first": [
+     0.015114575050762191,
+     0.0314577707837884
+    ],
+    "repetition": [
+     -0.04728542494923793,
+     0.031503971184611027
+    ]
+   }
+  },
+  "difference": [
+   -0.07199999999999995,
+   0.0448132245010372
+  ],
+  "mean": [
+   -0.08008542494923804,
+   0.0224066122505186
+  ],
+  "reading": "not reproduced",
+  "case": "not reproduced, compatible",
+  "rms_z": [
+   1.220967612244969,
+   15
+  ],
+  "same_device_record": true
+ },
+ "repeat_date": "December 16, 2026",
+ "repeat_n_circuits": 20,
+ "repeat_pdm": "-0.044\\pm0.031",
+ "repeat_pdm_z": "1.4",
+ "repeat_tsm": "0.049\\pm0.042",
+ "repeat_wmm": "-0.047\\pm0.032",
+ "repeat_diff": "-0.072\\pm0.045",
+ "repeat_diff_z": "1.6",
+ "repeat_gap": "0.072\\pm0.045",
+ "repeat_mean": "-0.080\\pm0.022",
+ "repeat_mean_z": "3.6",
+ "repeat_reading": "not reproduced",
+ "repeat_case": "not reproduced, compatible",
+ "repeat_n_points": 15,
+ "repeat_rms_n": 15,
+ "repeat_rms_z": "1.22",
+ "TEXT_REPEAT_APPENDIX": "To test whether the deviation of this group is reproduced, we executed the two programs that contain its circuits a second time, with the same circuits in the same order and the same number of shots; this job was completed on December 16, 2026 (UTC), and the tables, the figures, and the RMSEs of this paper use the first execution.\nBeforehand, we fixed the criterion: the deviation counts as reproduced if the mean deviation of the group again lies more than two standard errors below zero.\nIn the repetition, the five estimates of the PDM deviate from their exact values by $-0.044\\pm0.031$ on average and those of the TSM and the WMM by $0.049\\pm0.042$ and $-0.047\\pm0.032$: by this criterion the deviation is not reproduced, but the mean deviations of the PDM in the two executions differ by $0.072\\pm0.045$ and thus agree within two standard errors.",
+ "TEXT_REPEAT_CLOSING": "The two executions do not determine whether the deviation of this group in the first execution was a statistical fluctuation or an effect of the device.",
+ "TEXT_REPEAT_MAIN": "A second execution of the circuits of this group, reported in the same appendix, neither reproduced the deviation nor excluded it.",
+ "TEXT_REPEAT_ACCURACY": "When their circuits were executed again, the deviation was neither reproduced nor excluded.",
+ "TEXT_REPEAT_JOBS": "The two programs of the data set with $\\theta_{B}=\\pi/2$, $\\alpha=1$, and the anti-optimal correction were executed a second time in a further job, completed on December 16, 2026 (UTC), whose data enter only Appendix~\\ref{sec:stat_rmse}.",
+ "TABLE_ACCURACY": "\\begin{table}[tbp]\n\\centering\n\\caption{\\label{tab:accuracy}\nAccuracy of the three methods on \\texttt{reimei}, for the TSM and for the WMM and the PDM at $\\theta_{W}=\\pi/4$.\nA data point is an evaluation of a squared error or a squared disturbance with a distinct set of circuits (Sec.~\\ref{subsubsec:implementation}); it uses three circuits in the TSM and one circuit in the WMM and the PDM.\nThe root-mean-square error (RMSE) is the square root of the mean squared deviation of the estimates from the exact values of Eq.~\\eqref{eq:model_traj}, taken over the data points of a method.\nIt contains the statistical error and the systematic shifts caused by the device.\nThe shot-noise RMSE is the value expected from the statistical error alone, the square root of the mean of the variances \\eqref{eq:var_main} of the data points.\nThe last column gives the mean shift of the estimates toward the value $2$ in the settings with $q=0$ or $q=4$, where the ideal outcomes of the WMM and the PDM are deterministic.\nEach method has $61$ data points, $16$ of which belong to these settings, and each circuit was executed with $N=500$ shots.}\n\\begin{tabular}{lccccc}\n\\toprule\nMethod & \\shortstack{Shots per\\\\data point} & \\shortstack{Data\\\\points} & RMSE & \\shortstack{Shot-noise\\\\RMSE} & \\shortstack{Shift toward $2$\\\\at $q\\in\\{0,4\\}$} \\\\\n\\midrule\nTSM & $3N$ & $61$ & $0.090$ & $0.089$ & $0.001\\pm0.016$ \\\\\nWMM & $N$ & $61$ & $0.073$ & $0.063$ & $0.038\\pm0.004$ \\\\\nPDM & $N$ & $61$ & $0.071$ & $0.063$ & $0.019\\pm0.003$ \\\\\n\\bottomrule\n\\end{tabular}\n\\end{table}",
  "Delta_tsm_all": "-0.040\\pm0.022",
  "Delta_tsm_all_n": "30",
  "Delta_tsm_all_z": "1.8",
@@ -563,7 +636,7 @@
  "states_n_word": "nine",
  "states_list": "$\\rho_{0}$, $\\rho_{0.5}$, and $\\rho_{1}$",
  "TABLE_STATES": "\\begin{table}[tbp]\n\\centering\n\\caption{\\label{tab:states}\nExpectation values of the Pauli observables in the prepared input states $\\rho_{\\alpha}$ on \\texttt{reimei}, measured with $N=500$ shots per observable.\nThe target values are $\\expt{X}=\\alpha$ and $\\expt{Y}=\\expt{Z}=0$.}\n\\begin{tabular}{lccc}\n\\toprule\nState & $\\expt{X}$ & $\\expt{Y}$ & $\\expt{Z}$ \\\\\n\\midrule\n$\\rho_{0}=\\frac{1}{2}\\openone$ & $-0.024\\pm0.045$ & $-0.016\\pm0.045$ & $-0.052\\pm0.045$ \\\\\n$\\rho_{0.5}$ & $+0.528\\pm0.038$ & $+0.036\\pm0.045$ & $+0.068\\pm0.045$ \\\\\n$\\rho_{1}=\\ketbra{+}{+}$ & $+0.996\\pm0.004$ & $-0.012\\pm0.045$ & $+0.052\\pm0.045$ \\\\\n\\bottomrule\n\\end{tabular}\n\\end{table}",
- "TABLE_JOBS": "\\begin{table}[tbp]\n\\centering\n\\caption{\\label{tab:jobs}\nJobs on \\texttt{reimei} that provide the data of this work, with the numbers of the circuits used and of the programs.\nA circuit shared by several data sets was executed once, in the first job that contains it.\nEvery program was executed with $N=500$ shots, and the last column gives the day of completion in 2026 (UTC).}\n\\begin{tabular}{lccc}\n\\toprule\nData set & Circuits & Programs & Completed \\\\\n\\midrule\n$\\theta_{B}=\\pi/2$, $\\alpha=0$ & $75$ & $7$ & November 30 \\\\\n$\\theta_{B}=\\pi/3$, $\\alpha=0$ & $25$ & $3$ & November 30 \\\\\nWeak coupling, $\\alpha=0$ & $16$ & $2$ & December 1 \\\\\nVerification of the input states $\\rho_{0}$ and $\\rho_{1}$ & $6$ & $1$ & November 30 \\\\\n$\\theta_{B}=\\pi/2$, $\\alpha=1$, optimal correction & $40$ & $4$ & December 1 \\\\\n$\\theta_{B}=\\pi/2$, $\\alpha=1$, anti-optimal correction & $20$ & $2$ & December 14 \\\\\n$\\theta_{B}=\\pi/2$, $\\alpha=0.5$ & $60$ & $5$ & December 14 \\\\\nVerification of the input state $\\rho_{0.5}$ & $3$ & $1$ & December 14 \\\\\n$\\theta_{B}=\\pi/3$, $\\alpha=0$, further settings & $55$ & $5$ & December 14 \\\\\n\\bottomrule\n\\end{tabular}\n\\end{table}",
+ "TABLE_JOBS": "\\begin{table}[tbp]\n\\centering\n\\caption{\\label{tab:jobs}\nJobs on \\texttt{reimei} that provide the data of the figures and of the other tables, with the numbers of the circuits used and of the programs.\nA circuit shared by several data sets was executed once, in the first job that contains it.\nEvery program was executed with $N=500$ shots, and the last column gives the day of completion in 2026 (UTC).}\n\\begin{tabular}{lccc}\n\\toprule\nData set & Circuits & Programs & Completed \\\\\n\\midrule\n$\\theta_{B}=\\pi/2$, $\\alpha=0$ & $75$ & $7$ & November 30 \\\\\n$\\theta_{B}=\\pi/3$, $\\alpha=0$ & $25$ & $3$ & November 30 \\\\\nWeak coupling, $\\alpha=0$ & $16$ & $2$ & December 1 \\\\\nVerification of the input states $\\rho_{0}$ and $\\rho_{1}$ & $6$ & $1$ & November 30 \\\\\n$\\theta_{B}=\\pi/2$, $\\alpha=1$, optimal correction & $40$ & $4$ & December 1 \\\\\n$\\theta_{B}=\\pi/2$, $\\alpha=1$, anti-optimal correction & $20$ & $2$ & December 14 \\\\\n$\\theta_{B}=\\pi/2$, $\\alpha=0.5$ & $60$ & $5$ & December 14 \\\\\nVerification of the input state $\\rho_{0.5}$ & $3$ & $1$ & December 14 \\\\\n$\\theta_{B}=\\pi/3$, $\\alpha=0$, further settings & $55$ & $5$ & December 14 \\\\\n\\bottomrule\n\\end{tabular}\n\\end{table}",
  "_checks": [
   {
    "statement": "RMSE of every method compatible with the shot noise of the ideal circuits (three standard deviations)",
@@ -684,6 +757,36 @@
    "statement": "squared disturbance of the PDM with the anti-optimal correction for alpha = 0.5 and alpha = 0 within one standard error of the exact values on average",
    "ok": true,
    "part": "Comparison of the three methods (Sec. 3.2.4)"
+  },
+  {
+   "statement": "the repetition executes the programs of the first execution again, circuit for circuit and in the same order, with the same number of shots on the same device; every repeated circuit enters the re-evaluated data points, and the circuits shared with other jobs keep the data of the first execution",
+   "ok": true,
+   "part": "Repetition of one job (appendix)"
+  },
+  {
+   "statement": "the repetition evaluates the data points of the group with the largest mean deviation and of the two groups of the TSM and the WMM in the same settings, the same data points as in the first execution",
+   "ok": true,
+   "part": "Repetition of one job (appendix)"
+  },
+  {
+   "statement": "every circuit of the group with the largest mean deviation was executed again, so that its mean deviations in the two executions are statistically independent",
+   "ok": true,
+   "part": "Repetition of one job (appendix)"
+  },
+  {
+   "statement": "the mean deviation of the group in the repetition is read as 'not reproduced' by the rule fixed before the repetition (reproduced: more than two standard errors below zero; not reproduced: within two standard errors of zero)",
+   "ok": true,
+   "part": "Repetition of one job (appendix)"
+  },
+  {
+   "statement": "the sentences on the repetition are those of the case 'not reproduced, compatible' (reproduced: the mean of the two executions also lies more than three standard errors below the largest shift delta (2 - q) of the group; not reproduced: the two executions differ by more than two standard errors of their difference; compatible: they do not)",
+   "ok": true,
+   "part": "Repetition of one job (appendix)"
+  },
+  {
+   "statement": "the platform returned the same characteristics of the device with the repetition as with the first execution (the caption of the table of the device says that all jobs returned the same values; if this fails, the sentences on the repetition must name the difference)",
+   "ok": true,
+   "part": "Repetition of one job (appendix)"
   },
   {
    "statement": "Delta of the TSM negative for the three states of the standard configuration; their mean over all settings within two standard errors of zero",
